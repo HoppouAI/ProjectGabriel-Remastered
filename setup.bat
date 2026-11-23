@@ -134,8 +134,12 @@ echo        Setup complete
 echo   ====================================================
 echo.
 
-if exist "config.yml" (
-    echo   config.yml already exists, skipping wizard.
+set "HAS_CONFIG="
+if exist "config.yml" set "HAS_CONFIG=1"
+if exist "config\gabriel.yml" set "HAS_CONFIG=1"
+if exist "config\secrets.yml" set "HAS_CONFIG=1"
+if defined HAS_CONFIG (
+    echo   Your config already exists, skipping wizard.
     echo.
     echo   Run:  run.bat
     echo.

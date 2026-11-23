@@ -12,7 +12,7 @@ async function init() {
     applyDefaults();
   } catch (e) {}
 
-  // Load existing config.yml if present and prefill
+  // prefill from the existing config if there is one
   try {
     const res = await fetch('/api/load-config');
     const data = await res.json();

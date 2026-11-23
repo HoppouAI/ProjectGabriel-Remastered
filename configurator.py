@@ -1,8 +1,4 @@
-"""
-ProjectGabriel - Onboarding Configurator
-Launches a web-based setup wizard that writes config.yml.
-Run after setup.bat installs dependencies.
-"""
+"""Web setup wizard that writes the split config files in config/."""
 
 import http.server
 import json
@@ -17,9 +13,9 @@ from pathlib import Path
 import yaml
 from ruamel.yaml import YAML
 
+from src import config_files
+
 PORT = 8769
-CONFIG_EXAMPLE = Path("config.yml.example")
-CONFIG_OUTPUT = Path("config.yml")
 PROMPTS_DIR = Path("config/prompts")
 PROMPTS_OUTPUT = PROMPTS_DIR / "prompts.yml"
 APPENDS_EXAMPLE = PROMPTS_DIR / "appends.yml.example"
@@ -211,19 +207,15 @@ def get_audio_devices():
 
 
 def load_defaults():
-    """Load config.yml.example as the default config."""
-    if CONFIG_EXAMPLE.exists():
-        with open(CONFIG_EXAMPLE, "r", encoding="utf-8") as f:
-            return yaml.safe_load(f) or {}
-    return {}
+    return config_files.load_defaults()
 
 
 def load_existing_config():
-    """Load existing config.yml values (plain dict, no comments)."""
-    if CONFIG_OUTPUT.exists():
-        with open(CONFIG_OUTPUT, "r", encoding="utf-8") as f:
-            return yaml.safe_load(f) or {}
-    return {}
+    """The user's full current config (defaults plus their changes), or {} on a fresh install."""
+    config_files.migrate_legacy()
+    if not config_files.has_user_config():
+        return {}
+    return config_files.load_config_data(migrate=False)
 
 
 def _deep_update(base, updates):
@@ -236,25 +228,11 @@ def _deep_update(base, updates):
 
 
 def save_config(user_values):
-    """Save config preserving comments from the example template."""
-    yaml_rt = YAML()
-    yaml_rt.preserve_quotes = True
-
-    # Always start from the example template (has all comments)
-    with open(CONFIG_EXAMPLE, "r", encoding="utf-8") as f:
-        data = yaml_rt.load(f)
-
-    # If existing config.yml has values, merge them first (preserves settings the UI doesn't show)
-    if CONFIG_OUTPUT.exists():
-        existing = load_existing_config()
-        if existing:
-            _deep_update(data, existing)
-
-    # Apply user's new values on top
+    """Write the wizard's values into the split config files, only what differs from the defaults."""
+    # keep anything the wizard doesnt show
+    data = load_existing_config() or load_defaults()
     _deep_update(data, user_values)
-
-    with open(CONFIG_OUTPUT, "w", encoding="utf-8") as f:
-        yaml_rt.dump(data, f)
+    return config_files.write_user_config(data)
 
 
 def save_prompts(prompt_data):
@@ -365,7 +343,7 @@ class ConfigHandler(http.server.BaseHTTPRequestHandler):
             self._json_response(devices)
 
         elif self.path == "/api/check-config":
-            self._json_response({"exists": CONFIG_OUTPUT.exists()})
+            self._json_response({"exists": config_files.has_user_config() or config_files.LEGACY_FILE.exists()})
 
         elif self.path == "/api/check-prompts":
             self._json_response({"exists": PROMPTS_OUTPUT.exists()})
@@ -445,9 +423,9 @@ class ConfigHandler(http.server.BaseHTTPRequestHandler):
                     # Point config to the saved prompt key name
                     config_values.setdefault("gemini", {})["prompt"] = prompt_data["name"]
 
-                save_config(config_values)
+                written = save_config(config_values)
 
-                saved_files = [str(CONFIG_OUTPUT.resolve())]
+                saved_files = [str(p) for p in written]
                 if prompt_data:
                     save_prompts(prompt_data)
                     saved_files.append(str(PROMPTS_OUTPUT.resolve()))
@@ -460,7 +438,7 @@ class ConfigHandler(http.server.BaseHTTPRequestHandler):
 
                 self._json_response({
                     "success": True,
-                    "config_path": str(CONFIG_OUTPUT.resolve()),
+                    "config_path": str(config_files.CONFIG_DIR),
                     "saved_files": saved_files,
                 })
             except Exception as e:
@@ -505,8 +483,8 @@ class ConfigHandler(http.server.BaseHTTPRequestHandler):
 def main():
     global server
 
-    if not CONFIG_EXAMPLE.exists():
-        print("Error: config.yml.example not found. Run from project root.")
+    if not config_files.DEFAULTS_DIR.exists():
+        print("Error: config/defaults is missing. Run from the project folder.")
         sys.exit(1)
 
     if not ONBOARDING_HTML.exists():
@@ -534,7 +512,7 @@ def main():
 
     server.server_close()
 
-    if CONFIG_OUTPUT.exists():
+    if config_files.has_user_config():
         print()
         print("  ====================================================")
         print("       Configuration saved successfully!")
@@ -543,11 +521,11 @@ def main():
         print("  You can close this window now.")
         print()
         print("  To start Gabriel:    run.bat")
-        print("  To edit config:      configurator.bat")
+        print("  To edit config:      configurator.bat, or the files in the config folder")
         print()
     else:
         print()
-        print("  No config saved. Run configurator.bat again or edit config.yml manually.")
+        print("  No config saved. Run configurator.bat again, or edit the files in the config folder.")
         print()
 
 

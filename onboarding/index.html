@@ -56,7 +56,7 @@
       <p>Basic application settings.</p>
     </div>
     <div id="overwriteWarning" class="info-box warn" style="display:none;">
-      <i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i> A config.yml already exists. Saving will overwrite it.
+      <i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i> You already have a config. Your current settings are filled in below, and saving keeps anything this wizard does not show.
     </div>
     <div class="card">
       <div class="field">
@@ -582,7 +582,7 @@
         <div class="field">
           <label>Prompt Name</label>
           <input type="text" id="custom_prompt_name" value="default" placeholder="default">
-          <div class="hint">The key name in prompts.yml. Reference in config.yml as gemini.prompt.</div>
+          <div class="hint">The key name in prompts.yml. This gets set as the prompt in config/gemini.yml for you.</div>
         </div>
         <div class="field">
           <label>Character Name</label>
@@ -609,7 +609,7 @@
   <div class="section" id="sec-features">
     <div class="section-header">
       <h2>Features</h2>
-      <p>Toggle optional modules. All of these can be changed later in config.yml.</p>
+      <p>Toggle optional modules. All of these can be changed later in the files in the config folder.</p>
     </div>
     <div class="card">
       <div class="toggle-row" onclick="toggleCheck('feat_vision')">
@@ -751,14 +751,15 @@
       <div class="icon"><i class="fas fa-check-circle" style="color:var(--success);"></i></div>
       <h2>You're all set!</h2>
       <p>Configuration saved to:</p>
-      <div class="filepath" id="savedPath">config.yml</div>
+      <div class="filepath" id="savedPath">config</div>
       <div class="cmd">
         <span>$</span> run.bat <span style="color:var(--text-muted);">&nbsp;# Start Gabriel</span><br>
         <span>$</span> configurator.bat <span style="color:var(--text-muted);">&nbsp;# Edit config later</span>
       </div>
       <p style="font-size:12px;color:var(--text-muted);">
         You can close this window now. Run <b>configurator.bat</b> anytime to edit your config.<br>
-        For advanced settings, edit config.yml directly (see config.yml.example for docs).
+        For advanced settings, edit the files in the config folder. They only hold what you changed,<br>
+        every option and what it does is listed in the matching file in config/defaults.
       </p>
     </div>
   </div>
