@@ -87,8 +87,7 @@ async def main(save_audio=False):
 
     config = Config()
 
-    # Apply log level from config now that it's loaded. Default INFO from
-    # boot stays unless config.yml has logging.level set.
+    # boot default INFO stays unless config/gabriel.yml sets a logging level
     from src.cli import apply_log_level
     apply_log_level(config.log_level)
 

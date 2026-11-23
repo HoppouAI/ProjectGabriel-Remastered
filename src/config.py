@@ -465,9 +465,7 @@ class Config:
 
     @property
     def conversation_logging_enabled(self):
-        # off by default for privacy. flip on in config.yml under
-        # privacy.save_conversations: true to write JSON transcripts
-        # of every Gemini Live session to data/conversations/.
+        # off by default for privacy, writes every session to data/conversations/
         return bool(self.get("privacy", "save_conversations", default=False))
 
     @property

@@ -31,10 +31,7 @@ class ModelCapabilities:
 
 
 # key = model name prefix, longest match wins so extended-thinking beats plain 3.8
-# NOTE: grounding is off for everything. it has its own quota separate from the model
-# quota, free tier keys effectively get none of it, and when it fails it 1011s with the
-# same message as a dead key so rotation burns the whole pool finding nothing. the app's
-# own webSearch tool covers search for free. set google_search: true in config.yml to opt in.
+# grounding is off everywhere, its separate quota is ~zero on free keys and fails looking like a dead key
 _KNOWN_MODELS = {
     "gemini-2.5-flash-native-audio-preview": dict(
         family="2.5",

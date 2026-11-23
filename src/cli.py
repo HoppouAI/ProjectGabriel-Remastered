@@ -99,8 +99,7 @@ def parse_log_level(value, default=logging.INFO):
 
 
 def apply_log_level(level):
-    """Re-apply a level on the root logger after setup_logging has run.
-    Used so config.yml can override the boot default once Config loads."""
+    """Re-apply the root log level once Config has loaded, so the config can override the boot default."""
     level = parse_log_level(level)
     logging.getLogger().setLevel(level)
 

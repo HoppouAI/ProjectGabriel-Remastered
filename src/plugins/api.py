@@ -290,14 +290,7 @@ class PluginContext:
 
     def __init__(self, plugin_name: str, config, plugin_dir: Path, trusted: bool = False):
         self.plugin_name = plugin_name
-        # Keep the real config private for internal plugin_config() lookups
-        # (a plugin needs to read its OWN scoped subdict, even if it
-        # contains things like api keys for third-party services). What
-        # we expose publicly is a sandboxed SafeConfigView so plugins
-        # cant read gemini's api key, vrchat creds, mongo strings, etc.
-        # When `trusted` is True the guard is disabled (set via
-        # plugins.trusted in config.yml) for backwards compat with older
-        # plugins that reach into ctx.config.api_key etc.
+        # real config stays private for plugin_config(), plugins only see the sandbox unless trusted is on
         self._real_config = config
         self.config = (
             SafeConfigView(config, plugin_name, trusted=trusted)

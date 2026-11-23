@@ -64,31 +64,7 @@ def _clean_transcript(text: str) -> str:
 
 
 class BaseSTTProvider:
-    """Interface a custom STT / ASR provider has to implement to drop into
-    the local backend.
-
-    Plugins register one with `ctx.register_stt("my_asr", factory)` and
-    point `local.stt.external_provider: my_asr` at it in config.yml. The
-    host then builds it with `factory(config)` and drives it from the
-    local session run loop exactly like the built in parakeet pipeline.
-
-    Subclass this for a head start (the optional bits already have sane
-    defaults), or just duck-type the same surface. The orchestrator only
-    ever touches the members documented below, so anything matching this
-    shape works.
-
-    Lifecycle / threading contract:
-      - `start()` is called once on the asyncio loop thread before audio
-        flows. Do blocking model loads here. Set `ready` False and put a
-        message in `load_error` if you fail, the host aborts cleanly.
-      - `feed_audio(pcm16)` is called for every mic chunk: raw int16 mono
-        PCM at 16 kHz. It runs on the loop thread and must stay cheap, so
-        push heavy transcription onto your own worker thread.
-      - `next_transcript()` is awaited by the host to pull finished text.
-        Return a finalized utterance string, or None on timeout.
-      - flip `speaking` True while the user is mid-utterance so barge-in
-        and idle detection work. Leave it False otherwise.
-    """
+    """Surface a plugin STT needs for the local backend, the full contract is in plugins/README.md."""
 
     # True between speech-start and the silence timeout. The session reads
     # this for barge-in and idle suppression, keep it honest.

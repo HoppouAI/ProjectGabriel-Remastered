@@ -51,7 +51,7 @@ class EmotionSystem:
         self._load_config()
 
     def _load_config(self):
-        """Load emotion configuration from config.yml."""
+        """Load the emotions section of the config."""
         emo_cfg = getattr(self.config, 'emotion_config', {}) or {}
         
         self.enabled = emo_cfg.get('enabled', True)

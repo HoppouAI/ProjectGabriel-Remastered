@@ -1,8 +1,4 @@
-"""Conversation transcript logger for Gemini Live sessions.
-
-Disabled by default for privacy. Flip on via privacy.save_conversations
-in config.yml to write per session JSON transcripts to data/conversations/.
-"""
+"""Per session JSON transcripts in data/conversations/, off unless save_conversations is on in config/gabriel.yml."""
 
 import json
 import logging
@@ -16,9 +12,7 @@ CONVERSATION_DIR = Path("data/conversations")
 
 
 class ConversationLogger:
-    """Logs conversation history to JSON files per session. Thread-safe, non-blocking.
-    Disabled by default for privacy, flip on via privacy.save_conversations in config.yml.
-    When disabled all methods are no-ops and nothing is written to disk."""
+    """Thread safe per session JSON log, every method is a no-op when disabled."""
 
     def __init__(self, enabled: bool = False):
         self.enabled = bool(enabled)

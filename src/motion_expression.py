@@ -22,14 +22,7 @@ logger = logging.getLogger(__name__)
 TICK_S = 0.5
 CONNECT_RETRY_S = 20.0
 
-# used when config.yml has no motion.expression block, so turning motion on is
-# enough to get the behaviour without editing prompts by hand.
-# these are screened with benchmarks/ardy_prompts.py, not written by taste:
-# the model renders concrete whole-body gestures and ignores subtle or mood
-# based ones. "stretches their arms and rolls their shoulders" and "looks
-# around slowly, bored" both generated less movement than two runs of "stands
-# still" differ by, ie nothing. "stretches both arms above their head" is the
-# same idea named concretely and moves 12x more. keep new prompts physical.
+# fallback when there are no expression prompts in the config, screened with benchmarks/ardy_prompts.py so keep them physical
 DEFAULT_TALKING = [
     "a person gestures emphatically while speaking",
     "a person talks while gesturing with both hands",

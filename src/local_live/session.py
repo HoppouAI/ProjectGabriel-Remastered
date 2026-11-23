@@ -195,12 +195,7 @@ class LocalLiveSession:
         self._audio_playing = False
 
     def _make_stt_provider(self, config):
-        """Pick the STT/ASR backend. Defaults to the built in Silero VAD +
-        parakeet.cpp pipeline, but a plugin can register its own provider with
-        ctx.register_stt(name, factory) and the user selects it by setting
-        local.stt.external_provider to that name in config.yml. The factory
-        is called as factory(config) and must return something matching the
-        BaseSTTProvider surface in stt.py."""
+        """Silero + parakeet by default, or a plugin STT named by external_provider in config/local.yml."""
         ext_name = config.local_stt_external_provider
         if not ext_name:
             return ParakeetSTT(config)
