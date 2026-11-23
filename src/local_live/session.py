@@ -120,6 +120,7 @@ class LocalLiveSession:
         self._wanderer = None
         self._save_audio = False
         self._reconnect_requested = False
+        self.is_connected = False
 
         # streaming buffers
         self._transcript_buffer = ""        # current AI utterance for chatbox
@@ -390,6 +391,7 @@ class LocalLiveSession:
             _broadcast_console("error", f"STT init failed: {err}")
             raise RuntimeError(f"STT init failed: {err}")
         await self._llm.start()
+        self.is_connected = True
 
         logger.info("local backend connected (OpenAI-compatible LLM + parakeet)")
         _broadcast_console("info",
@@ -427,6 +429,7 @@ class LocalLiveSession:
                 if exc:
                     raise exc
         finally:
+            self.is_connected = False
             for t in tasks:
                 t.cancel()
             if tasks:

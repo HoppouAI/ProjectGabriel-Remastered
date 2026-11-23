@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react'
 import type { AppState, ConsoleEntry } from '../lib/types'
 
 interface WSMessage {
-  type: 'state' | 'log' | 'toast'
+  type: 'state' | 'log' | 'toast' | 'pong'
   data?: AppState | ConsoleEntry
   message?: string
   level?: string
@@ -14,13 +14,8 @@ const SKIP_LOG_TYPES = new Set(['music_update', 'turn_complete', 'user_turn_comp
 // a downed server, but recover fast when its back.
 const RECONNECT_BASE_MS = 1000
 const RECONNECT_MAX_MS = 15000
-// client ping cadence. backend just does receive_text in a loop so it'll
-// silently swallow these. we mostly care about the send() throwing when
-// the socket is actually dead (wifi switched, NAT timeout, laptop slept).
+// backend answers each ping with a pong, state only gets pushed on change
 const HEARTBEAT_MS = 25000
-// if we havent heard ANYTHING from the server for this long, assume the
-// socket is half open and force a reconnect. state broadcast pushes every
-// ~1s so 40s of silence is definitively dead.
 const LIVENESS_TIMEOUT_MS = 40000
 
 export function useWebSocket(onToast: (msg: string, level: string) => void) {

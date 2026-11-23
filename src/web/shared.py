@@ -130,7 +130,8 @@ def get_full_state() -> dict:
     usage_metadata = shared_state.get("usage_metadata")
 
     if session:
-        is_connected = getattr(session, "_session", None) is not None
+        conn = getattr(session, "is_connected", None)
+        is_connected = bool(conn) if conn is not None else getattr(session, "_session", None) is not None
         mic_muted = getattr(session, "_mic_muted", False)
         um = getattr(session, "_usage_metadata", None)
         if um and isinstance(um, dict):

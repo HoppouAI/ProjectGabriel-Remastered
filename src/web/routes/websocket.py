@@ -25,7 +25,14 @@ async def websocket_endpoint(ws: WebSocket):
         state = get_full_state()
         await ws.send_text(json.dumps({"type": "state", "data": state}))
         while True:
-            await ws.receive_text()
+            raw = await ws.receive_text()
+            # state only goes out on change, so an idle gabriel would trip the webui liveness check without this
+            try:
+                msg = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(msg, dict) and msg.get("type") == "ping":
+                await ws.send_text(json.dumps({"type": "pong", "t": msg.get("t")}))
     except WebSocketDisconnect:
         pass
     finally:
