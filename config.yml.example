@@ -839,6 +839,34 @@ web_search:
   jina_api_key: ""
 
 # ══════════════════════════════════════════════════════════
+# Big tool results
+# ══════════════════════════════════════════════════════════
+# When a tool answers with something huge (a whole web page, a long friends
+# list, a big memory dump), sending all of it to the model burns tokens and
+# context. Results over max_chars get saved to a text file instead, and the
+# model gets a short preview plus the file name. It can then pull in more
+# with the readToolResult and searchToolResult tools. Works on both the
+# gemini_live and local backends.
+tool_results:
+  enabled: true
+  # Folder the saved results go in.
+  dir: "data/tool_results"
+  # Results bigger than this many characters get saved to a file. Around 4
+  # characters is one token, so 8000 is roughly 2000 tokens.
+  max_chars: 8000
+  # How much of the start of the result the model still sees right away.
+  preview_chars: 1200
+  # Default and largest chunk size for one readToolResult call.
+  read_chars: 4000
+  max_read_chars: 12000
+  # Cleanup. Files older than keep_hours are deleted, and only the newest
+  # max_files are kept. 0 turns either limit off.
+  keep_hours: 48
+  max_files: 300
+  # Tools that always send their full result no matter how big it is.
+  exempt_tools: []
+
+# ══════════════════════════════════════════════════════════
 # Discord Selfbot Integration
 # ══════════════════════════════════════════════════════════
 # Uses discord.py-self for a selfbot that has its own Gemini Live

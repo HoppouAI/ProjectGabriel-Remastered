@@ -27,6 +27,8 @@ CORE_TOOL_NAMES = {
     "recallMemories",
     "switchPersonality",
     "enableYapMode",
+    "readToolResult",
+    "searchToolResult",
 }
 
 META_TOOL_NAMES = {"searchTools", "executeTool"}

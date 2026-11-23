@@ -62,6 +62,7 @@ _DYNAMIC_CORE_TOOLS = [
     "emotion", "stopAnimation",
     "saveMemory", "searchMemories", "recallMemories",
     "switchPersonality", "enableYapMode",
+    "readToolResult", "searchToolResult",
 ]
 
 _DYNAMIC_TOOLS_NOTE = (

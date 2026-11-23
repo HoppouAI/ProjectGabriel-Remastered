@@ -11,6 +11,7 @@ from src.tools import (  # noqa: F401
     personalities,
     soundboard,
     system,
+    tool_results,
     tracker,
     voice,
     vrchat_api,

@@ -36,18 +36,22 @@ class ToolHandler:
             personalities,
             soundboard,
             system,
+            tool_results,
             tracker,
             voice,
             vrchat_api,
             wanderer,
             yap_mode,
         )
+        from src.tools.tool_results import ToolResultStore
         from src.tools import discord as discord_tools  # noqa: F401
         from src.tools import music_gen as music_gen_tools  # noqa: F401
         from src.tools import social as social_tools  # noqa: F401
         from src.tools import time as time_tools  # noqa: F401
         from src.tools import web_search as web_search_tools  # noqa: F401
         from src.tools._base import get_registered_tools
+
+        self.result_store = ToolResultStore(config)
 
         # Only instantiate tools that have at least one enabled declaration.
         # Tools whose entire declaration set is disabled in config/tools.yml
@@ -90,7 +94,10 @@ class ToolHandler:
         return self.vrchat_api
 
     async def handle(self, function_call) -> types.FunctionResponse:
-        return self.apply_response_hints(await self._dispatch(function_call))
+        fr = await self._dispatch(function_call)
+        if fr is not None and isinstance(fr.response, dict):
+            fr.response = self.result_store.maybe_spill(fr.name or "", fr.response)
+        return self.apply_response_hints(fr)
 
     def apply_response_hints(self, response: types.FunctionResponse) -> types.FunctionResponse:
         # scheduling hint for non-blocking tools, resolver drops it where unsupported
@@ -175,9 +182,10 @@ class ToolHandler:
         return resp(result if result else {"result": "ok"})
 
     async def handle_by_name(self, name: str, args: dict) -> dict:
-        """Generic dispatch by tool name + args dict. Used by non-Gemini
-        backends (local LM Studio) where there's no FunctionCall object.
-        Returns the same dict shape we'd otherwise wrap in a FunctionResponse."""
+        """Dispatch by tool name + args dict, for the local backend and executeTool."""
+        return self.result_store.maybe_spill(name, await self._dispatch_by_name(name, args))
+
+    async def _dispatch_by_name(self, name: str, args: dict) -> dict:
         try:
             if name in ("emotion", "stopAnimation"):
                 # synthesize a minimal call obj so the existing handler is reused

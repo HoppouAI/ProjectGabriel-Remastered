@@ -214,6 +214,7 @@ data/vrcx_id.txt
 data/*.wav
 data/voxel_nav/
 data/waypoints/
+data/tool_results/
 # parakeet.cpp runtime + downloaded GGUF models (local STT backend)
 data/parakeet/
 
