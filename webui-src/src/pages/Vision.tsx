@@ -324,7 +324,7 @@ export default function Vision({ onToast }: Props) {
                 <div className="p-8 text-center text-text-muted text-[13px]">
                   {state?.enabled
                     ? 'waiting for first annotated frame... (start follow / make sure tracker is active)'
-                    : 'YOLO tracker is disabled. enable yolo.enabled in config.yml to see the stream.'}
+                    : 'YOLO tracker is disabled. open config/body.yml and set enabled: true under yolo: to see the stream.'}
                 </div>
               )}
             </div>

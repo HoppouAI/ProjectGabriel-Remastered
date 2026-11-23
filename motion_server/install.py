@@ -424,7 +424,7 @@ def summary(chose_ardy, chose_dart):
         print(f'  {_c("1", "babel:")}        motion_server\\.venv\\Scripts\\python.exe '
               'motion_server\\server.py --model babel')
     print('''
-  then in config.yml on the main app box:
+  then in config/body.yml on the main app box:
     motion:
       enabled: true
       server_host: 127.0.0.1   (or the gpu box ip)

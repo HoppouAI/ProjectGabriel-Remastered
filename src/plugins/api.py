@@ -97,8 +97,8 @@ class SafeConfigView:
             raise PermissionError(
                 f"plugin '{self._plugin}' is not allowed to read sensitive config "
                 f"attribute '{name}'. Use ctx.plugin_config() for your own "
-                f"settings under plugins.{self._plugin}.* in config.yml, or set "
-                f"plugins.trusted: true in config.yml to allow it."
+                f"settings (the {self._plugin}: block under plugins: in config/gabriel.yml), "
+                f"or set trusted: true under plugins: in config/gabriel.yml to allow it."
             )
         return getattr(self._real, name)
 
@@ -114,7 +114,7 @@ class SafeConfigView:
                 f"plugin '{self._plugin}' tried to read sensitive config path "
                 f"'{'.'.join(str(k) for k in keys) or '<root>'}'. Plugins are "
                 f"sandboxed away from secrets. Use ctx.plugin_config() for your "
-                f"own settings, or set plugins.trusted: true in config.yml."
+                f"own settings, or set trusted: true under plugins: in config/gabriel.yml."
             )
         return self._real.get(*keys, default=default)
 
@@ -330,12 +330,7 @@ class PluginContext:
         return self._app.get("tool_handler")
 
     def plugin_config(self, key: str | None = None, default: Any = None):
-        """Read this plugin's config from `config.yml` under
-        `plugins.<name>.<key>`. Pass no key to get the whole sub-dict.
-
-        This bypasses the SafeConfigView denylist on purpose: a plugin
-        is allowed to put api keys or tokens inside its OWN scoped
-        config block (e.g. plugins.voiceid.openai_api_key)."""
+        """This plugin's own block under plugins:, merged from config/gabriel.yml and config/secrets.yml."""
         if self._real_config is None:
             return default if key is not None else {}
         if key is None:

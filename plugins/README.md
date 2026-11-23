@@ -95,8 +95,8 @@ plugin's owner in `config/tools.yml` and don't double register.
 Add a TTS provider. `factory(config)` should return an object with the
 same interface as the built in providers in `src/tts.py` (typically
 `start()`, `stop()`, plus whatever the Gemini Live session expects).
-Once registered, set `tts.provider: <name>` in `config.yml` to make it
-the active provider, same as you would for any built in voice.
+Once registered, open `config/voice.yml` and set `provider: <name>` under
+`tts:` to make it the active provider, same as you would for any built in voice.
 
 ```python
 def make_my_tts(config):
@@ -130,8 +130,8 @@ head start, the optional members already have sane defaults:
   (used to coalesce a backlog and flush stale text after a barge-in).
 - `partial_text` / `ready` / `load_error` -- optional, defaults provided.
 
-Once registered, point `local.stt.external_provider: <name>` at it in
-`config.yml` to make it the active local STT.
+Once registered, open `config/local.yml` and set `external_provider: <name>`
+under `local:` then `stt:` to make it the active local STT.
 
 ```python
 import asyncio
@@ -161,14 +161,14 @@ ctx.register_stt("my_whisper", make_my_stt)
 ```
 
 ```yaml
-# config.yml
+# config/local.yml
 local:
   stt:
     external_provider: my_whisper
 ```
 
 If the named provider is not registered, or the factory raises, the host
-logs a warning and falls back to Moonshine so a broken plugin never
+logs a warning and falls back to parakeet so a broken plugin never
 leaves you with no microphone.
 
 
@@ -288,9 +288,11 @@ api keys, backup keys, tokens, passwords, secrets, cookies, mongo
 connection strings, discord token, vrchat creds, etc. Attempting to
 do so raises `PermissionError`.
 
-For your own settings use `ctx.plugin_config()` which scopes to
-`plugins.<your_name>.*` in `config.yml` and is NOT filtered (a plugin
-is allowed to store its own third-party api keys there).
+For your own settings use `ctx.plugin_config()`, which reads your
+plugin's own block (a `<your_name>:` block under `plugins:` in
+`config/gabriel.yml`) and is NOT filtered. Tell users to put any api keys
+your plugin needs under the same names in `config/secrets.yml`, the two
+get merged before your plugin sees them.
 
 ```python
 # allowed
@@ -455,7 +457,9 @@ class DiaryPlugin(Plugin):
 
 ### `ctx.plugin_config(key=None, default=None)`
 
-Reads this plugin's runtime settings from `config.yml`. Note: this
+Reads this plugin's runtime settings from its block under `plugins:` in
+`config/gabriel.yml`, with anything under the same names in
+`config/secrets.yml` merged on top. Note: this
 only holds runtime knobs (api keys, urls, thresholds, etc). Whether
 the plugin loads at all is governed by `enabled:` in your
 `plugin.yml`, not here.
@@ -490,8 +494,8 @@ handler.
 
 There are three layers:
 
-1. **Master switch** -- `plugins.enabled` in `config.yml`. Set to
-   `false` to skip the entire plugin loader. Master kill switch.
+1. **Master switch** -- `enabled` under `plugins:` in `config/gabriel.yml`.
+   Set to `false` to skip the entire plugin loader. Master kill switch.
 2. **Per-plugin enable** -- `enabled:` inside the plugin's own
    `plugins/<name>/plugin.yml`. This is the "should this plugin load
    at all" flag. If `false` the plugin is never imported and none of
@@ -507,9 +511,9 @@ So to fully shut a plugin down you flip `enabled: false` in its
 `plugin.yml`. To just hide one of its tools from the model you flip
 that tool to `false` in `config/tools.yml`.
 
-The legacy `plugins.<name>.enabled` key in `config.yml` still works as
-a fallback override for upgraders, but new plugins should use the
-manifest field.
+The legacy `enabled` key inside a plugin's block under `plugins:` in
+`config/gabriel.yml` still works as a fallback override for upgraders,
+but new plugins should use the manifest field.
 
 ## Trust mode and the config sandbox
 

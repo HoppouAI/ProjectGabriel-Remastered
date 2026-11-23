@@ -234,7 +234,7 @@ class AudioManager:
             logger.warning(
                 f"Mic '{dev_name}' wont open at {target_rate} Hz, "
                 f"falling back to {native_rate} Hz with software resampling. "
-                f"If audio sounds bad, set audio.input_device in config.yml to a "
+                f"If audio sounds bad, open config/voice.yml and under audio: set input_device to a "
                 f"device that natively supports {target_rate} Hz."
             )
             stream = self.pya.open(
@@ -272,7 +272,7 @@ class AudioManager:
             logger.warning(
                 f"Speaker '{dev_name}' wont open at {target_rate} Hz, "
                 f"falling back to {native_rate} Hz with software resampling. "
-                f"If audio sounds bad, set audio.output_device in config.yml to a "
+                f"If audio sounds bad, open config/voice.yml and under audio: set output_device to a "
                 f"device that natively supports {target_rate} Hz."
             )
             stream = self.pya.open(

@@ -277,7 +277,7 @@ natural, 7 = obeys prompts harder but stiff), `--respacing` (override
 sampling, `''` = full 10 step, `ddim5` = fast). ARDY only: `--steps 8`
 (denoise steps, 10 max).
 
-Main app side: `config.yml` -> `motion:` section (`enabled: true`,
+Main app side: `config/body.yml` -> `motion:` section (`enabled: true`,
 `server_host`/`server_port` pointing at the GPU box). Gemini gets three
 tools: `playMotion(prompt, loop, seconds?)`, `stopMotion()`, `resetPose()`.
 
@@ -320,7 +320,7 @@ By default locomotion is open loop: DART velocities go straight to the
 analog sticks and nothing checks where the avatar actually ended up, so
 long walks drift (stick response, collisions, frame pacing). With the pose
 exfil shader strip on the avatar (the same one voxel nav uses) the client
-can close the loop. Turn it on in `config.yml` under `motion:` by setting
+can close the loop. Turn it on in `config/body.yml` under `motion:` by setting
 `pose_tracking: true` (and `pose_monitor` if VRChat is not on the primary
 monitor).
 

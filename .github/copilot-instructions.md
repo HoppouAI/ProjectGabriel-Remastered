@@ -7,17 +7,17 @@
 
 ProjectGabriel is a real-time AI companion for VRChat powered by **Gemini Live** (WebSocket audio streaming). It listens to people in VRChat, responds with voice, and controls VRChat via OSC. It includes person following via YOLOv8 computer vision and face tracking via YOLOv8 face.
 
-The project is a monolithic Python app. `main.py` is the entry point, `supervisor.py` handles auto restart on crash. Config lives in `config.yml` with a `.example` template tracked in git. A WebUI (FastAPI on port 8766) provides dashboards, memory management, and OBS overlays. An optional Discord bot runs a separate Gemini Live session.
+The project is a monolithic Python app. `main.py` is the entry point, `supervisor.py` handles auto restart on crash. Config is split into group files: documented defaults in `config/defaults/<group>.yml` (tracked), the user's own overrides in `config/<group>.yml` plus credentials in `config/secrets.yml` (all gitignored). `src/config_files.py` merges defaults, then user files, then secrets into one dict, and splits an old single `config.yml` on first launch. A WebUI (FastAPI on port 8766) provides dashboards, memory management, and OBS overlays. An optional Discord bot runs a separate Gemini Live session.
 
 ## Development Conventions
 
 - Code should be self explanatory. Only comment complex logic, never obvious stuff.
 - No em dashes anywhere: code, comments, commits, docs.
-- Config changes: add the property to `config.yml.example` and to the `Config` class in `src/config.py`.
+- Config changes: add the setting with its docs to the right file in `config/defaults/` and the property to the `Config` class in `src/config.py`. A new top level section also needs an entry in `GROUPS` in `src/config_files.py`, and any new key, password or token goes in `config/defaults/secrets.yml` plus `SECRET_PATHS`.
 - All async code uses `asyncio`. Blocking calls go through `asyncio.to_thread()`.
 - Commit often; each meaningful change gets its own focused commit. Keep commit messages casual and human sounding. Never mention AI cleanup tasks.
-- Sensitive files (config.yml, prompt YMLs) are gitignored. Only `.example` templates are tracked.
-- `config.yml` must NEVER be committed or pushed.
+- Sensitive files (the user's `config/*.yml`, `config/secrets.yml`, prompt YMLs) are gitignored. Only `config/defaults/` and `.example` templates are tracked.
+- User config files, `config/secrets.yml` and any old `config.yml` / `config.yml.bak` must NEVER be committed or pushed.
 
 ## SDK: Google GenAI
 
@@ -32,7 +32,7 @@ The project is a monolithic Python app. `main.py` is the entry point, `superviso
 ## Key Architecture
 
 ### API Key Rotation
-Keys in `config.yml` (primary + backup list). On 429/quota errors, `Config.rotate_key()` cycles to the next key and the session reconnects automatically.
+Keys in `config/secrets.yml` (primary + backup list). On 429/quota errors, `Config.rotate_key()` cycles to the next key and the session reconnects automatically.
 
 ### Audio Pipeline
 Mic -> PyAudio input -> Gemini Live (raw PCM 16kHz mono) -> `AudioManager.process_output_audio()` (boost/distortion) -> PyAudio output. Music/SFX go through pygame.mixer to system output.

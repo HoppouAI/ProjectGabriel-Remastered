@@ -911,14 +911,14 @@ class GeminiLiveSession(ReceiveLoopMixin, AudioLoopsMixin, VisionLoopMixin, Conf
                     logger.error(
                         "Audio device rejected the configured sample rate. "
                         "This is your mic or speaker, not the network. "
-                        "Pick a different device in config.yml under "
-                        "audio.input_device / audio.output_device, or change "
+                        "Pick a different device in config/voice.yml under "
+                        "audio: (input_device and output_device), or change "
                         "the device's default format in Windows sound settings. "
                         f"({e})"
                     )
                     _broadcast_console(
                         "error",
-                        "Audio device rejected sample rate. Check input_device / output_device in config.yml."
+                        "Audio device rejected sample rate. Check input_device / output_device in config/voice.yml."
                     )
                     self._notify_chatbox_error()
                     raise

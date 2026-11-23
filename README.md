@@ -118,28 +118,37 @@ Then in VRChat Settings &rarr; Audio &rarr; Microphone:
 
 ## Configuration
 
-Everything lives in `config.yml`. Key sections:
+Settings are split into a few small files in the `config` folder. `configurator.bat` writes them for you, and you can also edit them by hand.
 
-| Section | What it does |
+Your files only hold the settings you changed. Every option, with what it does and its default value, is listed in the matching file in `config/defaults`. To change something, copy the line from the defaults file into your own file, keeping the section it sits under, and change the value. Leave the files in `config/defaults` alone, updates replace them.
+
+| File | What goes in it |
 |:---|:---|
-| `gemini` &rarr; `api_key` | Your Gemini API key (required) |
-| `gemini` &rarr; `model` | Which Gemini Live model to use |
-| `gemini` &rarr; `voice` | Prebuilt voice: Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, Zephyr |
-| `gemini` &rarr; `vad` &rarr; `mode` | Voice Activity Detection: `auto` (server-side) or `silero` (local) |
-| `gemini` &rarr; `thinking` | How much the model reasons before it answers |
-| `gemini` &rarr; `tool_calls` &rarr; `stop_audio_output` | Whether Gabriel gets cut off mid sentence when the model stops to wait for a tool. Off by default, the mic is muted during the wait either way |
-| `vrchat` &rarr; `osc_ip`, `osc_send_port`, `osc_receive_port` | OSC IP and ports |
-| `vrchat_api` | VRChat account credentials for avatar switching, friends, etc |
-| `yolo` &rarr; `enabled` | Toggle person/face tracking |
-| `memory` | Memory backend settings |
-| `mind` | Learning from past sessions, plus goals and promises that carry over. Off by default, see [Mind](#mind) |
-| `plugins` | Plugin loader and trust settings |
+| `secrets.yml` | Your Gemini API key (required) and backup keys, VRChat login, and any other keys or passwords. Keep this one private |
+| `gabriel.yml` | App name, which brain to run (`gemini_live` or `local`), logging, privacy, plugin settings |
+| `gemini.yml` | Gemini Live model, voice, voice activity detection, thinking, context compression |
+| `local.yml` | The local brain: your LLM server, speech recognition, local vision |
+| `voice.yml` | Which TTS voice to use, and your audio devices |
+| `vrchat.yml` | OSC ports, chatbox settings, VRChat API options, the social server |
+| `body.yml` | Motion generation, emotions, face tracking, wandering, person tracking |
+| `vision.yml` | Screen capture |
+| `memory.yml` | Memory backend and the [Mind](#mind) |
+| `extras.yml` | Music, music generation, OBS overlay, web search, big tool results, Discord |
+
+A fresh `gemini.yml` that only switches models looks like this:
+
+```yaml
+gemini:
+  model: "gemini-3.8-live"
+```
+
+Upgrading from an older version with a single `config.yml`? Just start Gabriel. He splits it into the new files on startup and keeps the old one as `config.yml.bak`.
 
 Prompt files live in `config/prompts/`. Personalities live in `config/prompts/personalities.yml`.
 
 ### Models
 
-Any Gemini Live model works. Set `model` under the `gemini` section in `config.yml`.
+Any Gemini Live model works. Set `model` under the `gemini` section in `config/gemini.yml`.
 
 | Model | Notes |
 |:---|:---|
@@ -154,7 +163,7 @@ Older and newer models are all supported. Anything not recognised falls back to 
 
 ### Mind
 
-With the mind turned on, Gabriel actually learns from his sessions instead of only remembering what he chose to save mid conversation. To turn it on, open `config.yml`, find the `mind:` section (copy it from `config.yml.example` if it is missing) and set `enabled` to `true`. It needs the memory system on.
+With the mind turned on, Gabriel actually learns from his sessions instead of only remembering what he chose to save mid conversation. To turn it on, open `config/memory.yml`, add a `mind:` section if it is not there yet, and set `enabled` to `true` under it. It needs the memory system on.
 
 **He reflects after every session.** Once a session has been quiet for a while, a background model reads the transcript next to the memories it touches. It adds new memories, fixes ones that turned out wrong, promotes short term memories that came up again, and retires ones that are clearly outdated. Pinned memories are never touched.
 
@@ -228,7 +237,7 @@ Plugins add their tools under `plugin_tools`, grouped by plugin name. Whether a 
 <details>
 <summary><strong>"I can't log into VRChat" / "VRChat API calls fail with 401"</strong></summary>
 
-Delete `data/vrchat_cookies.json` and restart Gabriel. The auth cookies can get stale or corrupted, and deleting them forces a fresh login on next attempt. If it still fails, double-check the `username` and `password` fields under the `vrchat_api` section in `config.yml`.
+Delete `data/vrchat_cookies.json` and restart Gabriel. The auth cookies can get stale or corrupted, and deleting them forces a fresh login on next attempt. If it still fails, double-check the `username` and `password` fields under the `vrchat_api` section in `config/secrets.yml`.
 
 </details>
 
@@ -242,14 +251,14 @@ Not at all. Gabriel runs just fine as a standalone voice AI. You can talk to him
 <details>
 <summary><strong>"Does the AI have to be named Gabriel?"</strong></summary>
 
-No. Gabriel is just the project name and the default app name. Change it in `config.yml` under `app_name` and update your prompt files in `config/prompts/`. You can give him any name, personality, or backstory you want. Everything is configurable.
+No. Gabriel is just the project name and the default app name. Change `app_name` in `config/gabriel.yml` and update your prompt files in `config/prompts/`. You can give him any name, personality, or backstory you want. Everything is configurable.
 
 </details>
 
 <details>
 <summary><strong>"How do I change the AI's voice?"</strong></summary>
 
-Set the `voice` field under `gemini` in `config.yml` to any of the eight built-in names: Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, or Zephyr. Puck and Kore are the most popular. You can also use external TTS providers like Hoppou or Chirp 3 HD through the local backend.
+Set the `voice` field under `gemini` in `config/gemini.yml` to any of the eight built-in names: Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, or Zephyr. Puck and Kore are the most popular. You can also use external TTS providers like Hoppou or Chirp 3 HD through the local backend.
 
 </details>
 
@@ -272,7 +281,7 @@ If you're on a 2.5 model, make sure `context_window_compression` is set to `enab
 <details>
 <summary><strong>"I'm getting 429 rate limit errors"</strong></summary>
 
-Add backup API keys under `gemini` &rarr; `backup_keys` in `config.yml`. Gabriel rotates keys automatically when he hits a quota limit. Each free API key has its own quota, so having a few on hand keeps things running.
+Add backup API keys under `gemini` &rarr; `backup_keys` in `config/secrets.yml`. Gabriel rotates keys automatically when he hits a quota limit. Each free API key has its own quota, so having a few on hand keeps things running.
 
 </details>
 
@@ -323,7 +332,7 @@ To swap manually instead:
 <details>
 <summary><strong>"The chatbox shows garbled text or cuts off"</strong></summary>
 
-VRChat's chatbox has a 144 character hard limit. Gabriel auto-paginates with `(1/N)` prefixes, but if you're seeing issues, try adjusting `chatbox_page_delay` under `vrchat` in `config.yml` (default is 3 seconds).
+VRChat's chatbox has a 144 character hard limit. Gabriel auto-paginates with `(1/N)` prefixes, but if you're seeing issues, try adjusting `chatbox_page_delay` under `vrchat` in `config/vrchat.yml` (default is 3 seconds).
 
 </details>
 
@@ -349,9 +358,9 @@ Gabriel supports several TTS providers out of the box: Hoppou AI cloud, Google C
 </details>
 
 <details>
-<summary><strong>"My config.yml got corrupted / things are acting weird"</strong></summary>
+<summary><strong>"My config got corrupted / things are acting weird"</strong></summary>
 
-Don't panic. Compare your `config.yml` against `config.yml.example`. The example file always reflects the current schema. Look for missing keys, wrong indentation, or leftover values from an older version. If you recently upgraded, new fields may have been added that you're missing.
+Don't panic. Your files in the `config` folder only hold what you changed, so anything you delete from them just goes back to its default. If Gabriel says a file has a typo in it, check the indentation around the line it names against the matching file in `config/defaults`. To start over on one area, delete that file (keep `secrets.yml`) and run `configurator.bat`.
 
 </details>
 

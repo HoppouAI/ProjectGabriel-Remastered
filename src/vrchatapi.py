@@ -219,7 +219,7 @@ class VRChatAPI:
                         return True
                     logger.error("Auto 2FA verification failed")
                     return False
-            logger.warning("VRChat requires 2FA but no totp_secret configured in config.yml")
+            logger.warning("VRChat requires 2FA but no totp_secret is set in config/secrets.yml")
             return False
         return False
 
@@ -241,7 +241,7 @@ class VRChatAPI:
         """Switch to an avatar by its ID."""
         logged_in = await self.ensure_logged_in()
         if not logged_in:
-            return {"error": "Not logged in to VRChat API. Check username/password/totp_secret in config.yml"}
+            return {"error": "Not logged in to VRChat API. Check username, password and totp_secret in config/secrets.yml"}
 
         session = await self._get_session()
         headers = self._headers()
