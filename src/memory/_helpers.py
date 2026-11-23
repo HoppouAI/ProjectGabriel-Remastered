@@ -65,13 +65,12 @@ MEMORY_TYPE_QUICK_NOTE = "quick_note"
 
 
 def _load_config() -> Dict[str, Any]:
-    """Load config.yml and return memory section."""
-    config_path = Path("config.yml")
-    if not config_path.exists() or yaml is None:
+    """Return the memory section of the merged config."""
+    if yaml is None:
         return {}
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
-            data = yaml.safe_load(f) or {}
+        from src.config_files import load_config_data
+        data = load_config_data(migrate=False)
         return data.get("memory", {}) if isinstance(data, dict) else {}
     except Exception as e:
         logger.debug(f"Config load error: {e}")

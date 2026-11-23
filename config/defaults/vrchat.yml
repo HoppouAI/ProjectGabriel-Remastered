@@ -1,0 +1,83 @@
+# defaults, dont edit this file. copy the settings you want to change into config/vrchat.yml
+# your vrchat login and the social server key go in config/secrets.yml
+
+vrchat:
+  # VRChat OSC settings
+  osc_ip: "127.0.0.1"
+  osc_send_port: 9000
+  osc_receive_port: 9001  # Port to receive avatar parameters from VRChat (velocity, grounded, etc.)
+
+  # Seconds to display each chatbox page before advancing
+  chatbox_page_delay: 3.0
+
+  # Shared limiter for every VRChat chatbox sender, including model text, music UI, idle banners, and tools.
+  # VRChat now allows short bursts instead of a flat timeout. Keep enabled unless you know your setup is exempt.
+  chatbox_rate_limiter:
+    enabled: true
+    capacity: 5
+    window_seconds: 5.0
+    safety_margin_seconds: 0.1
+    # Used only when the leaky bucket limiter is disabled.
+    legacy_min_interval_seconds: 1.27
+
+  # Idle chatbox banner -- shown in VRChat chatbox when the AI is idle.
+  # Displays a customizable banner with up to 3 lines of text, dividers,
+  # active session time, and current clock. Respects the 144-char chatbox limit.
+  idle_chatbox:
+    enabled: false
+    # Header text at the top of the banner
+    banner: "Gabriel AI"
+    # Character used for divider lines (also used in the live music gen display)
+    divider: "─"
+    # Number of times the divider character is repeated (also used in the live music gen display)
+    divider_length: 14
+    # Up to 3 lines of text between dividers (empty strings are skipped)
+    lines:
+      - "VRChat AI Assistant"
+      - "Listening for voice"
+      - ""
+    # How often (seconds) to refresh the banner (updates clock/active time)
+    update_interval: 30
+
+# ══════════════════════════════════════════════════════════
+# VRChat API (for avatar switching)
+# ══════════════════════════════════════════════════════════
+# Required for searchAvatars and switchAvatar tools.
+# Your username, password and 2FA secret go in config/secrets.yml.
+# Session cookies are persisted to data/vrchat_cookies.json.
+vrchat_api:
+  # Allow the model to edit your VRChat profile bio via updateStatus tool.
+  # When false (default), only status and statusDescription can be changed.
+  allow_bio_edit: false
+  # Group ID for the inviteToGroup tool. The model can invite people to this
+  # group when asked. Format: grp_00000000-0000-0000-0000-000000000000
+  # Leave empty to disable the inviteToGroup tool. You must have invite
+  # permissions in the group (usually group owner or roles with that power).
+  group_id: ""
+
+# ══════════════════════════════════════════════════════════
+# Social Server (AI-to-AI Messaging)
+# ══════════════════════════════════════════════════════════
+# Connect to a ProjectGabriel Social Server to message other people,
+# manage friends, and see who's online. Run the server from social_server/.
+# See social_server/README.md for setup instructions.
+social:
+  enabled: false
+  # URL of the social server
+  server_url: "http://localhost:3000"
+  # Your AI's username (must match the username for your key in the server config)
+  # In open mode, this is the username your AI will register with
+  username: "Gabriel"
+  # Short description of your AI shown to other users
+  description: "A VRChat AI companion"
+  # If true, your AI appears offline to others (won't show in online lists)
+  # You can still send/receive messages, just won't appear online
+  appear_offline: false
+  # How often to send heartbeat pings (seconds)
+  heartbeat_interval: 30
+  # How often to poll for new messages when WebSocket is unavailable (seconds)
+  message_check_interval: 60
+  # Seconds to wait after receiving a message before prompting a reply.
+  # Messages arrive as context (turn_complete=false). After this delay
+  # with no new messages, the AI is nudged to consider replying (turn_complete=true).
+  idle_reply_delay: 300

@@ -1,0 +1,75 @@
+# defaults, dont edit this file. copy the settings you want to change into config/memory.yml
+
+# ══════════════════════════════════════════════════════════
+# Persistent Memory System
+# ══════════════════════════════════════════════════════════
+memory:
+  # Enable memory system
+  enabled: true
+
+  # Backend: "sqlite" (local file) or "mongo" (MongoDB Atlas)
+  backend: "sqlite"
+
+  # SQLite settings (used if backend is "sqlite")
+  sqlite_path: "data/gabriel_memories.sqlite"
+
+  # MongoDB settings (used if backend is "mongo")
+  # The connection string goes in config/secrets.yml, or set the
+  # GABRIEL_MONGO_URI environment variable.
+  mongo_db: ""
+  mongo_collection: ""
+
+  # Memory TTL (time-to-live) settings
+  quick_note_ttl_hours: 6      # Quick notes auto-delete after 6 hours
+  short_term_ttl_days: 7       # Short-term memories auto-delete after 7 days
+
+  # Rate limiting for quick notes (prevents spam)
+  note_min_interval_seconds: 120   # Min seconds between quick notes
+  dedupe_window_seconds: 300       # Deduplication window
+
+  # How many recent memories to include in the system prompt
+  prompt_memory_count: 15
+
+  # RAG System (semantic memory recall via embeddings + vector search)
+  # When disabled, uses legacy keyword recall.
+  rag_enabled: false
+
+  # RAG provider: "gemini" (cloud, requires MongoDB) or "local" (ChromaDB + LM Studio)
+  # "gemini" - uses Gemini embedding API + MongoDB Atlas vector search
+  # "local"  - uses local embedding model via LM Studio + ChromaDB vector DB (no cloud needed)
+  rag_provider: "gemini"
+
+  # -- Gemini RAG settings (rag_provider: "gemini") --
+  # Requires MongoDB backend. Gemini embedding API has 100 RPM limit on free tier.
+  embedding_model: "gemini-embedding-001"   # Gemini embedding model
+  embedding_dims: 768                       # Output dimensions (lower = faster, max 3072)
+
+  # -- Local RAG settings (rag_provider: "local") --
+  # Requires LM Studio running with an embedding model loaded.
+  # Works with any backend (sqlite or mongo).
+  # See README for setup instructions.
+  lm_studio_url: "http://localhost:1234"          # LM Studio server URL
+  local_embedding_model: "text-embedding-embeddinggemma-300m-qat"  # Model loaded in LM Studio
+  chroma_dir: "data/gabriel_chroma_db"                 # ChromaDB storage directory
+
+  # Vector similarity thresholds (per-provider, since local models score lower)
+  vector_min_score_gemini: 0.82               # Gemini embeddings: higher scores, stricter threshold
+  vector_min_score_local: 0.55                # Local embeddings (LM Studio): lower scores, looser threshold
+  # vector_min_score: 0.82                    # (legacy) single threshold for both, overrides the active provider
+
+# ── Mind: learns from finished sessions and keeps goals and promises between them (needs memory enabled) ──
+mind:
+  enabled: false
+  model: "gemini-3.5-flash-lite"      # background model that reflects on sessions, any Gemini text model works
+  reflect_interval_minutes: 20        # how often it looks for finished sessions
+  quiet_minutes: 10                   # a session counts as finished after this long with no new messages
+  session_gap_minutes: 20             # transcript files closer together than this count as one session (a new file starts on every reconnect)
+  min_messages: 6                     # skip sessions shorter than this
+  max_sessions_per_pass: 5            # cap on sessions reflected per pass, the rest wait for the next one
+  backfill_days: 0                    # on first start, also learn from sessions this many days back (0 = only new ones)
+  lesson_half_life_days: 30           # lessons fade by half in this many days unless something reinforces them
+  prompt_lessons: 8                   # strongest lessons put in his prompt
+  prompt_goals: 6                     # open goals and promises put in his prompt
+  idle_goals: true                    # when idle, nudge him toward a goal instead of just "talk to someone"
+  commitment_reminders: true          # remind him of promises when that person joins the instance
+  reminder_cooldown_minutes: 30

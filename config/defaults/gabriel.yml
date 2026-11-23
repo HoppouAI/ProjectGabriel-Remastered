@@ -1,0 +1,61 @@
+# defaults, dont edit this file. copy the settings you want to change into config/gabriel.yml
+
+# Display name used in the WebUI, console logs, OBS overlays, and chatbox.
+app_name: "Gabriel"
+
+# Which brain to run. Two options:
+#   gemini_live - cloud Gemini Live websocket (the original setup, native voice)
+#   local       - LM Studio for the LLM + parakeet.cpp for STT + your chosen
+#                 external TTS provider (hoppou / chirp3hd / tiktok / plugin)
+# Local mode is fully offline aside from a few short flash-lite sub-agents
+# (memory recall, conversation summary). Local mode REQUIRES one of the
+# external TTS providers in voice.yml to be picked, since LM Studio has no
+# native voice.
+backend: "gemini_live"
+
+# Privacy controls. Off by default. See README "Privacy" section.
+privacy:
+  # When true, every Gemini Live session writes a JSON transcript of the
+  # whole conversation (user transcripts, assistant transcripts, tool
+  # calls, tool responses) to data/conversations/<timestamp>.json. Off by
+  # default. Turn on if you want a personal log to grep / replay later,
+  # leave off if you do not want any of it on disk.
+  save_conversations: false
+
+# Logging. Controls how chatty the terminal is.
+logging:
+  # DEBUG / INFO / WARNING / ERROR. Use DEBUG to see everything including
+  # third party libs (httpx, discord internals, etc), INFO is the everyday
+  # level, WARNING hides per-event status spam.
+  level: "INFO"
+
+# ══════════════════════════════════════════════════════════
+# Plugins
+# ══════════════════════════════════════════════════════════
+# Drop-in plugin system. Anything in ./plugins/<name>/ with a plugin.yml
+# manifest gets auto-loaded on startup. See plugins/README.md for the
+# full author guide. Plugins can register Gemini tools, TTS providers,
+# STT providers, and subscribe to lifecycle events (startup, shutdown,
+# message_in, message_out).
+#
+# Per-plugin enable/disable lives in config/tools.yml under the `plugins:`
+# block, alongside per-tool toggles. This section only holds runtime
+# settings the plugins read via ctx.plugin_config(...). Put a plugin's
+# settings under its own name here, eg a `breeze_tts:` block. Any api keys
+# or passwords a plugin needs go in config/secrets.yml under the same names.
+plugins:
+  # Master toggle for the whole plugin system. Set false to skip loading
+  # any plugins at all (useful for debugging if a plugin is misbehaving).
+  enabled: true
+
+  # Trust mode. When false (default) plugins get a sandboxed view of the
+  # host config that hides secrets (gemini api_key, vrchat password,
+  # mongo connection string, discord token, etc). Plugins should store
+  # their own settings under their own name in this section and read them
+  # through ctx.plugin_config(), not by reaching into ctx.config.api_key.
+  #
+  # Flip this to true if you have an older plugin that needs raw access
+  # to those, like the diary plugin which uses the main gemini api_key
+  # for its background sub-agent. Only do this for plugins you trust,
+  # any loaded plugin will be able to read everything in config/secrets.yml.
+  trusted: false

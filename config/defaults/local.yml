@@ -1,0 +1,122 @@
+# defaults, dont edit this file. copy the settings you want to change into config/local.yml
+
+# ══════════════════════════════════════════════════════════
+# Local backend (LM Studio + parakeet.cpp + external TTS)
+# ══════════════════════════════════════════════════════════
+# Only used when backend is set to local in config/gabriel.yml. Otherwise ignored.
+# NOTE: the parakeet.cpp STT path is brand new and still WIP / being tuned,
+# so expect rough edges and please report anything weird.
+# Requirements:
+#   1. LM Studio (or any OpenAI compatible server, like llama.cpp) running
+#      with a chat model loaded. The default endpoint is the one below.
+#   2. An external TTS provider picked in voice.yml (hoppou, chirp3_hd,
+#      tiktok or a plugin voice). Local mode refuses to start without one
+#      since the LLM has no voice of its own.
+#   3. Nothing to install for STT. The parakeet.cpp runtime (a tiny CPU build
+#      or a vulkan build that runs on any GPU) and the chosen model are
+#      auto downloaded into data/parakeet/ on first run.
+local:
+  llm:
+    # OpenAI compatible endpoint. LM Studio defaults to localhost:1234.
+    # The api key for it (if it needs one) goes in config/secrets.yml.
+    base_url: "http://localhost:1234/v1"
+    # Model identifier as shown in LM Studio. The default placeholder works
+    # because LM Studio routes to whatever is loaded, but be explicit when
+    # you can.
+    model: "local-model"
+    temperature: 0.8
+    top_p: 0.95
+    max_tokens: 1024
+    # Rolling chat history kept in context across turns. Higher = more
+    # memory but more tokens per request.
+    history_messages: 30
+    # Per-request timeout in seconds.
+    request_timeout: 120
+    # Safety cap on tool call -> response -> tool call -> response loops in
+    # a single user turn. If the model wants more iterations than this we
+    # stop and let it speak.
+    max_tool_iterations: 6
+    # Reasoning models (Qwen3, DeepSeek-R1, gpt-oss, etc) love to think for
+    # ages, narrating a whole plan before answering. Turn this on to append a
+    # brevity instruction that tells the model to barely reason and keep
+    # replies short. (Qwen3: you can also add /no_think to your prompt.)
+    concise_reasoning: false
+    # Optional API-level reasoning control for models that support it
+    # (gpt-oss, llama.cpp and some LM Studio builds). One of: minimal, low,
+    # medium, high. Leave empty to not send it. Models that don't support it
+    # ignore it.
+    reasoning_effort: ""
+    # Sending all ~100 tools every turn costs a big chunk of prompt tokens
+    # (around 13k here). Turn this on to only send a relevant slice per turn:
+    # a small always-on core plus tools matched to what was just said. The
+    # model pulls in anything else on demand via a findTools meta tool. Saves
+    # a lot of tokens, slightly less reliable on weak models since they have
+    # to ask for tools they can't see.
+    dynamic_tools: false
+    # How many query-matched tools to auto-include each turn on top of core.
+    dynamic_tools_max: 8
+
+  vision:
+    # When true, captures the screen and attaches an image to every user
+    # turn. Requires a multimodal model loaded in LM Studio (eg qwen2.5-vl).
+    enabled: false
+    # Longest edge of the resized image. Smaller = faster, fewer tokens.
+    max_size: 768
+    # JPEG quality (1-100) for the encoded image.
+    quality: 70
+
+  stt:
+    # parakeet.cpp model. Downloaded as GGUF from HuggingFace
+    # (mudler/parakeet-cpp-gguf) on first use, or point at a local .gguf path.
+    # Streaming models (name has streaming/eou/realtime) stream text live and
+    # detect end of utterance themselves; the rest are batch transcribed per
+    # Silero VAD segment. Options:
+    #   tdt-0.6b-v3                      offline TDT, multilingual (default)
+    #   nemotron-3.5-asr-streaming-0.6b  streaming, multilingual
+    #   realtime_eou_120m-v1             tiny streaming with EOU/backchannel
+    #   ctc-0.6b / rnnt-0.6b             offline CTC / RNN-T
+    model: "tdt-0.6b-v3"
+    # GGUF quantization. q8_0 is near lossless and the recommended default;
+    # drop to q5_k / q4_k for less disk and RAM. Options: f16, q8_0, q6_k,
+    # q5_k, q4_k.
+    quant: "q8_0"
+    # Which prebuilt runtime to load: auto (vulkan when a GPU driver is
+    # present, otherwise cpu), vulkan, or cpu.
+    compute: "auto"
+    # auto picks streaming vs offline from the model name. Force with
+    # "streaming" or "offline" if you want to override.
+    mode: "auto"
+    # Offline decoder head for tdt/ctc/rnnt models: default, ctc, or tdt.
+    # Ignored by streaming models.
+    decoder: "default"
+    # Locale prompt for multilingual models (nemotron / tdt v3), eg en, de,
+    # ja, auto. "auto" lets the model detect. Ignored by single-language ones.
+    language: "auto"
+    # Drop any speech segment shorter than this. Filters out keyboard
+    # clicks, coughs, brief mouth noises. (offline mode)
+    min_speech_ms: 400
+    # Hard cap on a single utterance so a noisy room can't grow the buffer
+    # forever. The utterance is force-finalized at this length. (offline mode)
+    max_utterance_ms: 30000
+    # Keep this much audio from BEFORE VAD triggered so we never clip the
+    # first phoneme. 200-400ms is the sweet spot. (offline mode)
+    pre_roll_ms: 300
+    # Silero VAD speech-probability threshold (0.0-1.0). Lower = more
+    # sensitive (picks up quieter speech, more false triggers). Higher =
+    # stricter (might miss soft talkers). If unset it uses silero_threshold
+    # from the vad section in gemini.yml, which defaults to 0.5. Try 0.3 if
+    # Gabriel keeps missing your voice, 0.6+ if the mic triggers on
+    # background noise.
+    vad_threshold: 0.4
+    # How many ms of silence before a turn is closed. In streaming mode this
+    # is the fallback turn-end for models that don't emit their own <EOU>;
+    # in offline mode it closes the utterance for transcription. Lower =
+    # snappier turn-taking. If unset it uses silence_duration_ms from the
+    # vad section in gemini.yml.
+    silence_ms: 600
+    # Use a custom STT/ASR backend supplied by a plugin instead of parakeet.
+    # A plugin registers one with ctx.register_stt("my_asr", factory); set this
+    # to that name to switch the local backend over to it. Leave empty for the
+    # built in Silero VAD + parakeet pipeline. Cloud (gemini_live) backend
+    # always does STT natively, so this only affects the local backend.
+    external_provider: ""

@@ -1,0 +1,171 @@
+# defaults, dont edit this file. copy the settings you want to change into config/body.yml
+
+motion:
+  # Full body motion generation (dance, sit, wave, etc). Needs the motion
+  # server from motion_server/ running, usually on a separate PC with a GPU,
+  # plus the DesktopFBT puppet rig on your avatar. When enabled the AI gets
+  # tools to perform motions, stop them, and reset its pose.
+  # The server picks the model (--model babel/hml3d/core8/core40), the client here
+  # doesn't care which backend is running.
+  enabled: false
+  # Where the motion server is listening (ip of the GPU PC on your LAN)
+  server_host: "127.0.0.1"
+  server_port: 8765
+  # How generated movement maps to VRChat inputs. walk_full_speed is the
+  # avatar speed in meters per second at full stick, turn_full_rate is how
+  # fast he turns (radians per second) at full look input. Only touch these
+  # if walking looks like sliding or turning overshoots.
+  walk_full_speed: 2.0
+  # Sprinting holds VRChat's run key, which raises the ceiling to this. It is
+  # only held when the generated motion actually asks for more than
+  # walk_full_speed, so normal walking is unaffected.
+  run_full_speed: 4.0
+  turn_full_rate: 1.8
+  # Precise movement using the pose shader. If your avatar has the pose
+  # strip shader on it (the same one the voxel navigation system uses), set
+  # this to true and motions will track the real avatar position on screen
+  # and steer to match the generated path 1:1 instead of moving blindly.
+  # Falls back to blind movement automatically whenever the strip can't be
+  # read (shader off screen, wrong window, etc).
+  pose_tracking: false
+  # Which monitor VRChat is on (1 = primary). Only used by pose_tracking.
+  pose_monitor: 1
+  # What the puppet does while the navigation system is walking him somewhere
+  # (gotoWaypoint, wandering, exploring). Those systems steer with VRChat's
+  # own move inputs, so the puppet has to stay off those channels or they
+  # fight and he stops dead mid path. Either way navigation does the moving.
+  #   pause = drop the puppet for the trip, VRChat animates the walk normally,
+  #           and the generated body comes back on arrival. Safe default.
+  #   model = keep the puppet up playing a generated walk on the spot, so his
+  #           body strides properly while the waypoint system carries him.
+  #           Needs the ardy backend, falls back to pause on dart.
+  navigation: pause
+  # How the body pose gets to other players.
+  #   params = the normal FBT avatar parameters. Works on every version of
+  #            the rig, but uses most of the avatar's synced parameter space.
+  #   face   = sent through VRChat's face tracking sync instead, which costs
+  #            no synced parameter space. Only works on an avatar uploaded
+  #            with the face tracking version of the rig, and face tracking
+  #            has to be allowed in VRChat's Tracking & IK settings.
+  transport: params
+
+  # Automatic expression using generated motion. Replaces the canned emotion
+  # animations for body language: gesture motions play while he talks, a
+  # fidget kicks in once he's been quiet, and the puppet is handed back to
+  # VRChat entirely when nothing is going on (which also stops the GPU work).
+  # Anything he asks for himself with playMotion takes priority.
+  # Needs the ARDY backend (--model core8 or core40), the server tells the client which
+  # one it is running and this stays off on DART.
+  expression:
+    enabled: true
+    # Prompts here have to name a concrete, physical, whole-body gesture. The
+    # motion model renders those and quietly ignores subtle or mood based ones
+    # ("looks around slowly, bored" generates literally nothing). Screen your
+    # own with: motion_server/.venv-ardy/Scripts/python benchmarks/ardy_prompts.py
+    # Gestures while speaking, rotated so a long answer isn't one looping wave.
+    talking:
+      - "a person gestures emphatically while speaking"
+      - "a person talks while gesturing with both hands"
+      - "a person nods while talking, hands relaxed"
+      - "a person spreads their arms wide while talking"
+      - "a person talks casually, one hand moving as they explain"
+      - "a person points ahead while explaining something"
+    # Played while he is thinking or digging through memories.
+    thinking: "a person scratches their head and shrugs"
+    # Fidgets once he's been quiet for idle_after seconds.
+    idle:
+      - "a person stretches both arms above their head"
+      - "a person swings their arms and stretches their back"
+      - "a person scratches the back of their head"
+      - "a person yawns and stretches their arms out wide"
+      - "a person leans on one leg and folds their arms"
+    # Seconds before the talking gesture switches to a different one.
+    switch_interval: 6.0
+    # Seconds of quiet before the idle fidgets start.
+    idle_after: 25.0
+    # Seconds of quiet before the body is released back to VRChat entirely.
+    release_after: 180.0
+
+# ══════════════════════════════════════════════════════════
+# Avatar Emotion/Animation System
+# ══════════════════════════════════════════════════════════
+emotions:
+  # Enable emotion system
+  enabled: false
+
+  # VRChat Avatar ID (optional, for logging/tracking)
+  avatar_id: ""
+
+  # Default duration for non-looping animations (seconds)
+  default_duration: 3.0
+
+  # How often to switch between talking animations when speaking (seconds)
+  talking_switch_interval: 5.0
+
+  # Idle animation - plays when nobody is speaking for a while
+  idle_enabled: true               # Enable/disable idle animation
+  idle_animation: "sad-idle"       # Animation name to play when idle (must be defined below)
+  idle_timeout: 10                 # Seconds of silence before idle animation starts
+
+  # Thinking animation - plays while AI is thinking or recalling memories
+  # Set to a defined animation name, or leave empty to disable
+  thinking_animation: ""           # Animation name to play when thinking (must be defined below)
+
+  # ── Animations ──
+  # Each animation maps to its VRChat OSC parameter path
+  # looping: true = stays on until stopAnimation is called
+  # auto_talking: true = auto-triggered when AI speaks (not manually callable)
+  animations:
+    # Example emotion animation
+    # sad-idle:
+    #   osc_path: "/avatar/parameters/YourParam/sad-idle"
+    #   category: "emotion"
+    #   looping: true
+
+    # Example talking animation (auto-triggered when AI speaks)
+    # talking-1:
+    #   osc_path: "/avatar/parameters/YourParam/talking-1"
+    #   category: "talking"
+    #   looping: true
+    #   auto_talking: true
+
+    # Example dance animation
+    # dance-1:
+    #   osc_path: "/avatar/parameters/YourParam/dance-1"
+    #   category: "dance"
+    #   looping: true
+
+face_tracker:
+  # Face tracking - smoothly looks at faces using yolov8n-face model
+  # When AI is speaking: locks onto the closest face
+  # When idle: randomly glances at visible faces every 5-10 seconds
+  enabled: false
+
+wanderer:
+  # Autonomous wandering. The AI can toggle this to freely explore VRChat
+  # worlds while avoiding walls and ledges. Obstacle distances come from
+  # VRCRaycast components mounted on the avatar (engine-truth readings, no
+  # screen capture or depth model involved). You have to add the raycast
+  # sensor to your avatar first, see unity_assets/AVATAR_SETUP.md.
+  enabled: false
+
+  # Everything below is optional fine tuning. The defaults work out of the
+  # box, only uncomment these if you want to change how it moves around.
+  # Distances are in meters, speeds are 0-1.
+  # forward_speed: 0.6        # cruise speed when the path ahead is clear
+  # stop_distance: 0.8        # back up and turn when a wall is closer than this
+  # slow_distance: 2.0        # start easing off the throttle below this
+  # turn_speed_avoid: 1.0     # how hard it swerves to escape a wall
+  # random_turn_chance: 0.02  # chance per tick to make an exploratory turn
+  # jump_chance: 0.012        # chance per tick to hop (clears small ledges)
+
+yolo:
+  # Master switch -- set to false to completely disable the player-following system
+  # (removes the tool declarations from Gemini and skips tracker init)
+  enabled: true
+
+  # Live YOLO stream + per-setting sliders are in the main WebUI under the Vision tab.
+
+  # YOLOv8n model auto-downloads here if missing
+  model_dir: "models/yolov8"
+  model_name: "yolov8n.pt"

@@ -38,7 +38,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 def _iter_all_memories():
     """Yield every (key, content, category, memory_type) tuple from the active backend."""
     if not memory_system.is_available():
-        raise SystemExit("memory_system not available, check config.yml")
+        raise SystemExit("memory_system not available, check config/memory.yml")
 
     if memory_system.backend == "sqlite":
         with memory_system._sqlite_lock:

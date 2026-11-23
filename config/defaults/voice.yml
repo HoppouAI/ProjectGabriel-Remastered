@@ -1,0 +1,113 @@
+# defaults, dont edit this file. copy the settings you want to change into config/voice.yml
+# tts api keys go in config/secrets.yml
+
+# ══════════════════════════════════════════════════════════
+# TTS Provider
+# ══════════════════════════════════════════════════════════
+# Choose which voice to use for AI speech output.
+# "gemini"    = use Gemini Live's native audio (default)
+# "hoppou"    = discard Gemini audio, use Hoppou AI cloud TTS
+# "chirp3_hd" = discard Gemini audio, use Google Cloud Chirp 3: HD streaming TTS
+# "tiktok"    = discard Gemini audio, use TikTok's TTS API (free, no API key needed)
+# Plugins can register their own providers too. Just set provider to the name
+# the plugin registered (eg "breeze_tts" or "pocket_tts") and that voice gets
+# used. No extra field needed.
+tts:
+  provider: "gemini"
+
+  # Providers the AI can switch to at runtime via the switchTTSProvider tool.
+  # Must be a list of provider names: "gemini", "hoppou", "chirp3_hd", "tiktok"
+  switchable_providers: ["gemini"]
+
+  # Hoppou AI cloud TTS settings (only used when provider is "hoppou")
+  hoppou:
+    # API endpoint
+    api_url: "https://api.hoppou.ai/tts"
+    # Voice preset name
+    voice: "alba"
+    # Model name
+    model: "tts-1"
+
+  # Google Cloud Chirp 3: HD TTS settings (only used when provider is "chirp3_hd")
+  # Uses the streaming API for low-latency synthesis with Google's latest HD voices.
+  # Requires google-cloud-texttospeech package.
+  chirp3_hd:
+    # Voice name -- see https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd
+    # Available: Achernar, Achird, Algenib, Algieba, Alnilam, Aoede, Autonoe,
+    #   Callirrhoe, Charon, Despina, Enceladus, Erinome, Fenrir, Gacrux, Iapetus,
+    #   Kore, Laomedeia, Leda, Orus, Puck, Pulcherrima, Rasalgethi, Sadachbia,
+    #   Sadaltager, Schedar, Sulafat, Umbriel, Vindemiatrix, Zephyr, Zubenelgenubi
+    voice: "Kore"
+    # Language code (e.g. en-US, ja-JP, de-DE, fr-FR)
+    language_code: "en-US"
+    # Speaking rate (0.25 to 2.0, 1.0 = normal)
+    speaking_rate: 1.0
+
+  # TikTok TTS settings (only used when provider is "tiktok")
+  # Uses the free community Weilbyte TikTok TTS proxy (no auth needed).
+  # See: https://github.com/Weilbyte/tiktok-tts
+  tiktok:
+    # Voice code to use. Full list: https://github.com/oscie57/tiktok-voice/wiki/Voice-Codes
+    #
+    # Popular voices:
+    #   en_us_001   English US Female 1          en_us_006   English US Male 1
+    #   en_us_002   English US Female 2          en_us_007   English US Male 2
+    #   en_us_009   English US Male 3            en_us_010   English US Male 4
+    #   en_uk_001   English UK Male 1            en_uk_003   English UK Male 2
+    #   en_au_001   English AU Female             en_au_002   English AU Male
+    #   en_male_narration   Narrator             en_male_funny   Wacky
+    #   en_female_emotional   Peaceful           en_male_cody   Serious
+    #
+    # Disney voices:
+    #   en_us_ghostface   Ghost Face             en_us_chewbacca   Chewbacca
+    #   en_us_c3po   C3PO                        en_us_stitch   Stitch
+    #   en_us_rocket   Rocket                    en_us_stormtrooper   Stormtrooper
+    #   en_female_madam_leota   Madame Leota     en_male_ghosthost   Ghost Host
+    #   en_male_pirate   Pirate
+    #
+    # Singing voices:
+    #   en_female_f08_salut_damour   Alto         en_male_m03_lobby   Tenor
+    #   en_male_m03_sunshine_soon   Sunshine Soon
+    #   en_female_f08_warmy_breeze   Warmy Breeze
+    #   en_female_ht_f08_glorious   Glorious
+    #   en_male_sing_funny_it_goes_up   It Goes Up
+    #   en_male_m2_xhxs_m03_silly   Chipmunk
+    #   en_female_ht_f08_wonderful_world   Dramatic
+    #
+    # Other languages:
+    #   fr_001 / fr_002   French                 de_001 / de_002   German
+    #   es_002   Spanish                         es_mx_002   Spanish MX
+    #   br_001 / br_003 / br_004 / br_005   Portuguese BR
+    #   jp_001 / jp_003 / jp_005 / jp_006   Japanese
+    #   kr_002 / kr_003 / kr_004   Korean
+    #   id_001   Indonesian
+    voice: "en_us_001"
+
+audio:
+  # Audio device indices - null uses system default
+  # Run `python -c "import pyaudio; p=pyaudio.PyAudio(); [print(i, p.get_device_info_by_index(i)['name']) for i in range(p.get_device_count())]"` to list devices
+  input_device: null
+  output_device: null
+
+  # Sample rates (don't change unless you know what you're doing)
+  send_sample_rate: 16000
+  receive_sample_rate: 24000
+  chunk_size: 1024
+
+  # Thinking sound effect -- plays a looping ambient sound while the AI is thinking
+  # or recalling memories. Fades in when thinking starts, fades out when done.
+  # Place your sound file (e.g. a subtle hum or chime loop) at the configured path.
+  thinking_sound:
+    enabled: false
+    on_thinking: true              # Play during AI thinking (thought generation)
+    on_recall: true                # Play during memory recall (recallMemories tool)
+    file: "sfx/thinking.wav"       # Path to the sound file (wav/ogg/mp3)
+    volume: 30                     # Volume 0-100
+    fade_in_ms: 500                # Fade-in duration in milliseconds
+    fade_out_ms: 800               # Fade-out duration in milliseconds
+
+  # Real-time voice pitch shifting -- allows the AI to shift its voice pitch
+  # up or down in semitones via the setVoicePitch tool, like a voice changer.
+  pitch_shift:
+    enabled: false                 # Set to true to allow pitch shifting
+    max_semitones: 12              # Maximum allowed shift in either direction (1-24)

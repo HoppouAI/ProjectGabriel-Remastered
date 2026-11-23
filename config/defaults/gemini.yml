@@ -1,0 +1,159 @@
+# defaults, dont edit this file. copy the settings you want to change into config/gemini.yml
+# your gemini api key and backup keys go in config/secrets.yml
+
+gemini:
+  # Gemini Live model - must support native audio
+  # Options: "gemini-3.8-live" (fastest, reasons on its own)
+  #          "gemini-3.8-live-extended-thinking" (thinks harder, background reasoning)
+  #          "gemini-3.1-flash-live-preview" (previous gen)
+  #          "gemini-2.5-flash-native-audio-preview-09-2025" (legacy)
+  #          "gemini-2.5-flash-native-audio-preview-12-2025" (legacy)
+  # Any other Live model name works too. Unknown ones fall back to the closest
+  # generation by version number and say so in the console on startup.
+  model: "gemini-3.1-flash-live-preview"
+
+  # System prompt -- select a named prompt from config/prompts/prompts.yml
+  prompt: "default"
+
+  # Dynamic tool loading. When true the model only sees two meta tools
+  # (searchTools + executeTool) plus a small always-on core, instead of every
+  # tool declaration up front. It searches for what it needs then runs it by
+  # name. Cuts a big chunk of prompt tokens at the cost of an extra round trip
+  # for tools it hasnt looked up yet. Leave false for the classic behavior
+  # where every tool is declared directly.
+  dynamic_tools: false
+
+  # ── Voice Configuration ──
+  # Prebuilt voice name. Available voices:
+  #   Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, Zephyr
+  voice: "Puck"
+
+  # ── Voice Activity Detection (VAD) ──
+  # Controls how Gemini detects when you start and stop speaking. Pick the
+  # mode below. "auto" (server side) is the lower latency default and is what
+  # the AI Studio demo uses, so the model starts replying almost instantly.
+  # "silero" runs a local model with manual activityStart/activityEnd and is
+  # more defensive on noisy mics or flaky setups, at the cost of a bit more
+  # delay before the model responds.
+  vad:
+    # VAD mode: "auto" (Gemini server-side) or "silero" (local Silero VAD model)
+    #   auto   = Uses Gemini's built-in automatic activity detection. Simple, no extra deps.
+    #   silero = Uses Silero VAD locally for speech detection with activityStart/activityEnd.
+    #            More stable on 3.1 models, prevents stalls from noise. Requires torch.
+    #            Also gates audio during model speech and blocking tool calls to
+    #            avoid 1007/1008 disconnects from stale audio leaking to the server.
+    #            Background tool calls on 3.8 models leave the mic open.
+    mode: "auto"
+
+    # Sensitivity for detecting the START of speech (auto mode only)
+    # Options: START_SENSITIVITY_LOW, START_SENSITIVITY_HIGH
+    # HIGH = triggers faster but may pick up noise, LOW = more selective
+    start_of_speech_sensitivity: "START_SENSITIVITY_HIGH"
+
+    # Sensitivity for detecting the END of speech (auto mode only)
+    # Options: END_SENSITIVITY_LOW, END_SENSITIVITY_HIGH
+    # HIGH = ends speech detection quicker, LOW = waits longer
+    end_of_speech_sensitivity: "END_SENSITIVITY_LOW"
+
+    # Milliseconds of audio to capture BEFORE speech is detected (context padding)
+    prefix_padding_ms: 100
+
+    # Milliseconds of silence required to consider speech complete.
+    # Used in both auto and silero mode. Lower = snappier turn taking, higher =
+    # waits longer so it wont cut you off mid pause. 200-300 feels responsive.
+    silence_duration_ms: 300
+
+    # Speech probability threshold for Silero VAD (silero mode only)
+    # Silero outputs a 0.0-1.0 probability per audio chunk.
+    # Chunks above this threshold are considered speech.
+    # Default 0.5 is a good starting point. Lower = more sensitive, higher = stricter.
+    # silero_threshold: 0.5
+
+  # ── Tool Calls ──
+  # On 2.5 and 3.1 models every tool call makes the model stop and wait for the
+  # result (on 3.8 only quick lookups do). The mic is always muted during that
+  # wait so stray audio cant disconnect the session.
+  tool_calls:
+    # Also cut off whatever Gabriel was still saying when the tool call came in.
+    # false lets him finish his sentence, true stops his voice straight away.
+    stop_audio_output: false
+
+  # ── Generation Parameters ──
+  temperature: 1.0     # 0.0-2.0, controls randomness (default: 1.0, higher = more creative)
+
+  # ── Thinking Configuration ──
+  # How much the model reasons before it answers. Which settings actually do
+  # something depends on the model, and anything the model does not understand
+  # is skipped automatically with the reason printed in the console. You cannot
+  # break a session by picking the wrong one here.
+  thinking:
+    # Master switch. false = do not send any thinking settings at all.
+    enabled: true
+
+    # Token budget, 2.5 models only. Higher = more thorough but slower.
+    # Set to 0 to turn thinking off, null lets the model decide.
+    # Ignored on 3.1 and 3.8 models, which use levels instead.
+    budget: 1024
+
+    # Thinking depth, 3.1 and 3.8 models only.
+    # Options: "minimal" (lowest latency), "low", "medium", "high"
+    # gemini-3.8-live-extended-thinking does not accept "minimal", so leaving
+    # it here gets bumped up to "low" for you.
+    # gemini-3.8-live reasons on its own and takes no thinking settings at all.
+    # Ignored on 2.5 models, which use the budget above.
+    level: "minimal"
+
+    # Whether to include thought summaries in server responses.
+    # Useful for debugging what the model is reasoning about.
+    # Not available on gemini-3.8-live.
+    include_thoughts: false
+
+  # ── Advanced Live Features (require v1alpha API, 2.5 models only, auto-fallback if unsupported) ──
+  # These are NOT supported on 3.1 and 3.8 models and will be automatically skipped.
+  # enable_affective_dialog: true   # Emotional/expressive responses
+  # proactivity: null                # Model proactivity level (float), null = default
+
+  # ── Google Search Grounding ──
+  # Gemini's built-in web search. Off by default on every model because it has
+  # its own quota separate from the model quota, one free tier keys usually dont
+  # have any of. When it runs out you get a quota error that looks exactly like a
+  # dead API key, so it can burn through your whole key list for nothing.
+  # Leaving it off uses the app's own webSearch tool instead, which is free.
+  # Turn it on only if you know your key has grounding quota.
+  # google_search: true
+
+  # ── Context Window Compression ──
+  # Prevents session termination when context gets too large.
+  # Without compression: audio-only 15 min, audio+video 2 min.
+  # With compression: unlimited session length.
+  # NOTE: These settings are fully disabled when custom_compression is enabled.
+  # No built-in compression config is sent to Gemini in that case.
+  context_window_compression:
+    enabled: true
+    # Token count that triggers compression (null = 80% of model's 128k context window)
+    trigger_tokens: 80000
+    # Tokens to keep after compression (null = trigger_tokens / 2)
+    target_tokens: 40000
+
+  # ── Custom Context Compression ──
+  # When enabled, replaces Gemini's built-in sliding window compression with a
+  # smarter approach: when tokens near the threshold, a lightweight model summarizes
+  # the conversation, clears the session, and seeds the summary as initial context.
+  # This avoids repeated 1007 errors that Gemini's built-in compression can cause.
+  custom_compression:
+    enabled: false
+    # Token count that triggers the summarize-and-reconnect cycle
+    trigger_tokens: 100000
+    # Model used for summarization (lightweight, fast)
+    model: "gemini-3.1-flash-lite"
+
+  # ── Session Resumption ──
+  # Controls how aggressively session handles are cleared on errors and
+  # how many recent messages are replayed as context on fresh reconnects.
+  session:
+    # Number of consecutive errors (e.g. 1007) before clearing session handle and starting fresh.
+    # Lower = faster recovery but discards handle sooner. Default: 1.
+    error_threshold: 1
+    # Number of recent user/assistant messages to replay as context on fresh reconnect.
+    # These are sent to the new session so the model knows what was being discussed.
+    replay_messages: 10

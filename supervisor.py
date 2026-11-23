@@ -119,12 +119,10 @@ class ProcessSupervisor:
         """Main supervisor loop."""
         _enable_ansi()
 
-        import yaml
         app_name = "Gabriel"
         try:
-            with open("config.yml", "r", encoding="utf-8") as f:
-                cfg = yaml.safe_load(f)
-            app_name = cfg.get("app_name", app_name)
+            from src.config_files import load_config_data
+            app_name = load_config_data().get("app_name", app_name)
         except Exception:
             pass
 

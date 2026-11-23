@@ -44,11 +44,16 @@ _SYSTEM_INSTRUCTION_RULE = (
 
 
 class Config:
-    def __init__(self, path="config.yml"):
-        with open(path, "r", encoding="utf-8") as f:
-            self._data = yaml.safe_load(f)
-        self._keys = [self._data["gemini"]["api_key"]]
-        backup = self._data["gemini"].get("backup_keys") or []
+    def __init__(self, path=None):
+        from src.config_files import deep_merge, load_config_data, load_defaults
+        if path:
+            with open(path, "r", encoding="utf-8") as f:
+                self._data = deep_merge(load_defaults(), yaml.safe_load(f) or {})
+        else:
+            self._data = load_config_data()
+        gem = self._data.setdefault("gemini", {})
+        self._keys = [gem.get("api_key") or ""]
+        backup = gem.get("backup_keys") or []
         if backup:
             self._keys.extend(backup)
         self._key_index = 0

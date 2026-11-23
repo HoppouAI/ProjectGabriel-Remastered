@@ -266,6 +266,10 @@ config/prompts/personalities.yml
 config/prompts/Backup/
 config/voices.yml
 config/tools.yml
+# your own settings, the tracked docs live in config/defaults
+config/*.yml
+!config/defaults/
+config.yml.bak
 *.back
 /sfx/music/srt
 /voices

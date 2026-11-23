@@ -107,14 +107,14 @@ def confirm(msg):
 
 # ── Config loading ──
 def load_config():
-    cfg_path = Path("config.yml")
-    if not cfg_path.exists():
-        # try from project root
-        cfg_path = Path(__file__).resolve().parent.parent / "config.yml"
-    if cfg_path.exists() and yaml:
-        with open(cfg_path, "r", encoding="utf-8") as f:
-            return yaml.safe_load(f).get("memory", {})
-    return {}
+    root = str(Path(__file__).resolve().parent.parent)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    try:
+        from src.config_files import load_config_data
+        return load_config_data().get("memory", {})
+    except Exception:
+        return {}
 
 
 # ── Backend connections ──
@@ -463,7 +463,7 @@ def main():
         if not uri:
             uri = input(f"  {MAGENTA}>{RST} MongoDB URI: ").strip()
         else:
-            dim(f"  Using URI from config.yml")
+            dim(f"  Using URI from config/secrets.yml")
         coll, count = connect_mongo(uri, db_name, coll_name)
         if coll is None:
             return
@@ -521,7 +521,7 @@ def main():
         if not uri:
             uri = input(f"  {MAGENTA}>{RST} MongoDB URI: ").strip()
         else:
-            dim(f"  Using URI from config.yml")
+            dim(f"  Using URI from config/secrets.yml")
         coll, existing = connect_mongo(uri, db_name, coll_name)
         if coll is None:
             return

@@ -1,0 +1,85 @@
+# defaults, dont edit this file. copy the settings you want to change into config/extras.yml
+
+music:
+  # Folder containing local music files (.mp3, .wav, .ogg, .flac)
+  music_dir: "sfx/music"
+
+# ══════════════════════════════════════════════════════════
+# Lyria RealTime Music Generation (experimental)
+# ══════════════════════════════════════════════════════════
+# AI-powered real-time instrumental music generation using Google's Lyria RealTime.
+# When enabled, the AI can generate and perform live instrumental music that can
+# be steered in real-time (change style, tempo, key, density, brightness, etc.).
+# Uses the same Gemini API key. Requires v1alpha API access.
+# Output: stereo 48kHz 16-bit PCM via a dedicated audio stream.
+music_gen:
+  # Master switch - set to false to completely disable music generation
+  # (removes tool declarations from Gemini and skips module init)
+  enabled: false
+  # Default BPM (60-200). Leave null to let the model decide based on prompts.
+  default_bpm: 120
+  # Default playback volume (0-200, 100 = normal)
+  volume: 80
+  # Temperature (0.0-3.0, default 1.1)
+  temperature: 1.1
+  # Prompt guidance (0.0-6.0, default 4.0). Higher = stricter prompt following.
+  guidance: 4.0
+  # Mute bass by default (solo instrument feel)
+  mute_bass: true
+  # Mute drums by default (solo instrument feel)
+  mute_drums: true
+
+# ══════════════════════════════════════════════════════════
+# OBS Overlay (optional streaming overlay)
+# ══════════════════════════════════════════════════════════
+# Provides transparent browser source overlays for OBS/streaming.
+# When disabled, overlay routes and music broadcast are inactive.
+obs:
+  enabled: false
+
+# ══════════════════════════════════════════════════════════
+# Web Search (Jina Reader API)
+# ══════════════════════════════════════════════════════════
+# Provides webSearch and readWebpage tools via Jina Reader API.
+# s.jina.ai for web search, r.jina.ai for URL content extraction.
+# Only active on Gemini 3.1 models (2.5 models use built-in Google Search instead).
+# The optional Jina key goes in config/secrets.yml.
+web_search:
+  enabled: false
+
+# ══════════════════════════════════════════════════════════
+# Big tool results
+# ══════════════════════════════════════════════════════════
+# When a tool answers with something huge (a whole web page, a long friends
+# list, a big memory dump), sending all of it to the model burns tokens and
+# context. Results over max_chars get saved to a text file instead, and the
+# model gets a short preview plus the file name. It can then pull in more
+# with the readToolResult and searchToolResult tools. Works on both the
+# gemini_live and local backends.
+tool_results:
+  enabled: true
+  # Folder the saved results go in.
+  dir: "data/tool_results"
+  # Results bigger than this many characters get saved to a file. Around 4
+  # characters is one token, so 8000 is roughly 2000 tokens.
+  max_chars: 8000
+  # How much of the start of the result the model still sees right away.
+  preview_chars: 1200
+  # Default and largest chunk size for one readToolResult call.
+  read_chars: 4000
+  max_read_chars: 12000
+  # Cleanup. Files older than keep_hours are deleted, and only the newest
+  # max_files are kept. 0 turns either limit off.
+  keep_hours: 48
+  max_files: 300
+  # Tools that always send their full result no matter how big it is.
+  exempt_tools: []
+
+# ══════════════════════════════════════════════════════════
+# Discord Selfbot Integration
+# ══════════════════════════════════════════════════════════
+# Uses discord.py-self for a selfbot that has its own Gemini Live
+# session and can respond to messages, relay info to VRChat, etc.
+# Configuration lives in discord_bot/config.yml (separate file).
+discord_bot:
+  enabled: false
