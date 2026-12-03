@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 SESSION_HANDLE_FILE = Path("data/session_handle.txt")
 SESSION_EXPIRY_HOURS = 2
 IDLE_ENGAGEMENT_SECONDS = 3600  # 1 hour
+_ALPHA_ERROR_KEYWORDS = ("enableAffectiveDialog", "proactivity", "proactive_audio", "proactiveVideo", "proactive_video")
 
 
 def _broadcast_console(log_type: str, content: str, extra: dict = None):
@@ -157,6 +158,31 @@ class GeminiLiveSession(ReceiveLoopMixin, AudioLoopsMixin, VisionLoopMixin, Conf
         self._replay_context = []  # manual reconnect = fresh start
         self._compression_summary = None
         logger.info("Reconnect requested via control panel")
+
+    @property
+    def supports_context_updates(self) -> bool:
+        return bool(self._session) and self.config.live_context_updates
+
+    async def update_context(self, system_instruction: bool = True, tools: bool = False) -> bool:
+        """Swap the prompt and/or tools on the open session, False when the model or session cant."""
+        if not self.supports_context_updates or not (system_instruction or tools):
+            return False
+        kwargs = {}
+        if system_instruction:
+            kwargs["system_instruction"] = self._build_system_content()
+        if tools:
+            kwargs["tools"] = self._build_tool_list(quiet=True)
+        try:
+            await self._session.send_context_update(**kwargs)
+        except Exception as e:
+            logger.warning(f"context update failed, the change applies on the next reconnect: {e}")
+            return False
+        if system_instruction and self._conv_logger:
+            self._conv_logger.set_system_instruction(self.config.build_system_instruction(self.personality))
+        what = " and ".join(k.replace("_", " ") for k in kwargs)
+        logger.info(f"Updated {what} on the live session")
+        _broadcast_console("info", f"Updated {what} without reconnecting")
+        return True
 
     async def _summarize_conversation_for_compression(self):
         """Summarize current conversation using a lightweight model for context compression.
@@ -781,7 +807,7 @@ class GeminiLiveSession(ReceiveLoopMixin, AudioLoopsMixin, VisionLoopMixin, Conf
                     continue
 
                 # v1alpha features not supported - fall back
-                if not self._alpha_fallback_failed and any(kw in err_str for kw in ("enableAffectiveDialog", "proactivity", "proactive_audio")):
+                if not self._alpha_fallback_failed and any(kw in err_str for kw in _ALPHA_ERROR_KEYWORDS):
                     logger.warning(f"v1alpha features rejected ({e}), falling back to standard API")
                     _broadcast_console("info", "v1alpha features not supported, falling back")
                     self._alpha_fallback_failed = True
@@ -945,7 +971,7 @@ class GeminiLiveSession(ReceiveLoopMixin, AudioLoopsMixin, VisionLoopMixin, Conf
                 err_str = str(e)
 
                 # v1alpha features not supported - fall back
-                if not self._alpha_fallback_failed and any(kw in err_str for kw in ("enableAffectiveDialog", "proactivity", "proactive_audio")):
+                if not self._alpha_fallback_failed and any(kw in err_str for kw in _ALPHA_ERROR_KEYWORDS):
                     logger.warning(f"v1alpha features rejected ({e}), falling back to standard API")
                     _broadcast_console("info", "v1alpha features not supported, falling back")
                     self._alpha_fallback_failed = True

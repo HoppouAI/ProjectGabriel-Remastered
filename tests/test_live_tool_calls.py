@@ -19,9 +19,9 @@ QUICK = 0.05
 
 
 class FakeConfig:
-    def __init__(self, model, blocking=()):
+    def __init__(self, model, blocking=(), thinking_level=None):
         self.model = model
-        self.model_capabilities = resolve_model(model)
+        self.model_capabilities = resolve_model(model, thinking_level)
         self._blocking = set(blocking)
         self.vad_mode = "auto"
         self.obs_enabled = False
@@ -217,6 +217,29 @@ def test_extended_thinking_stays_busy_until_idle_with_mic_open():
         await stop(loop_task)
         loop_task = asyncio.create_task(h._receive_loop(session))
         await asyncio.sleep(0.05)
+        assert not h._interaction_busy and not h._speaking
+        await stop(loop_task)
+    asyncio.run(go())
+
+
+def test_gemini4_deep_mode_waits_for_idle():
+    async def go():
+        h = Harness(FakeConfig("gemini-4-live", thinking_level="high"))
+        session, loop_task = await run_script(h, [audio(text="hmm"), done(types.InteractionStatus.IN_PROGRESS)], 0.05)
+        assert h._interaction_busy, "deep mode turn ended before IDLE"
+        session.script += [audio(text="ok"), done(types.InteractionStatus.IDLE)]
+        await stop(loop_task)
+        loop_task = asyncio.create_task(h._receive_loop(session))
+        await asyncio.sleep(0.05)
+        assert not h._interaction_busy
+        await stop(loop_task)
+    asyncio.run(go())
+
+
+def test_gemini4_fast_mode_ends_on_turn_complete():
+    async def go():
+        h = Harness(FakeConfig("gemini-4-live", thinking_level="minimal"))
+        _session, loop_task = await run_script(h, [audio(), done()], 0.05)
         assert not h._interaction_busy and not h._speaking
         await stop(loop_task)
     asyncio.run(go())

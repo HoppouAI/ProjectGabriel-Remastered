@@ -11,9 +11,11 @@ logger = logging.getLogger(__name__)
 
 class ConfigBuilderMixin:
     def _needs_alpha_api(self):
-        """Check if any v1alpha-only features are enabled (affective dialog, proactivity).
-        Models that dont support them still connect over v1alpha, we just omit the params."""
-        if not self.config.model_capabilities.alpha_features:
+        """True when alpha only config fields will be sent, the connection is always v1alpha either way."""
+        caps = self.config.model_capabilities
+        if caps.proactive_video and self.config.proactive_video is not None:
+            return True
+        if not caps.alpha_features:
             return False
         return (self.config.enable_affective_dialog is not None
                 or self.config.proactivity is not None)
@@ -30,6 +32,41 @@ class ConfigBuilderMixin:
                 continue
             seen.add(key)
             logger.warning(f"model compat: {note}")
+
+    def _build_system_content(self):
+        return types.Content(
+            parts=[types.Part.from_text(text=self.config.build_system_instruction(self.personality))]
+        )
+
+    def _build_tool_list(self, quiet=False):
+        if self.config.gemini_dynamic_tools:
+            from src.tools.meta_router import build_meta_declarations
+            tool_list = build_meta_declarations(self.config)
+            if not quiet:
+                declared = sum(len(t.function_declarations or []) for t in tool_list)
+                logger.info(f"dynamic tools ON: {declared} declarations sent (searchTools/executeTool + core), rest reached via searchTools")
+            return tool_list
+        return get_tool_declarations(self.config)
+
+    def _build_voice_config(self):
+        field, voice, notes = self.config.resolve_voice_config()
+        self._log_compat_notes(notes)
+        if field == "voice":
+            return types.VoiceConfig(voice=voice)
+        return types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))
+
+    def _build_proactivity(self, skip_alpha_features):
+        """ProactivityConfig or a raw 2.5 proactivity value, None when nothing should be sent."""
+        if skip_alpha_features:
+            return None
+        caps = self.config.model_capabilities
+        if caps.alpha_features:
+            return self.config.proactivity
+        video, notes = self.config.resolve_proactive_video()
+        self._log_compat_notes(notes)
+        if video is None:
+            return None
+        return types.ProactivityConfig(proactive_video=video)
 
     def _build_config(self, skip_alpha_features=False):
         caps = self.config.model_capabilities
@@ -64,31 +101,13 @@ class ConfigBuilderMixin:
 
         transcription_config = types.AudioTranscriptionConfig()
 
-        if self.config.gemini_dynamic_tools:
-            from src.tools.meta_router import build_meta_declarations
-            tool_list = build_meta_declarations(self.config)
-            declared = sum(len(t.function_declarations or []) for t in tool_list)
-            logger.info(f"dynamic tools ON: {declared} declarations sent (searchTools/executeTool + core), rest reached via searchTools")
-        else:
-            tool_list = get_tool_declarations(self.config)
-
         config_kwargs = dict(
             response_modalities=["AUDIO"],
-            system_instruction=types.Content(
-                parts=[types.Part.from_text(
-                    text=self.config.build_system_instruction(self.personality)
-                )]
-            ),
-            tools=tool_list,
+            system_instruction=self._build_system_content(),
+            tools=self._build_tool_list(),
             input_audio_transcription=transcription_config,
             output_audio_transcription=transcription_config,
-            speech_config=types.SpeechConfig(
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                        voice_name=self.config.voice
-                    )
-                )
-            ),
+            speech_config=types.SpeechConfig(voice_config=self._build_voice_config()),
             realtime_input_config=types.RealtimeInputConfig(
                 automatic_activity_detection=vad_config
             ),
@@ -117,8 +136,11 @@ class ConfigBuilderMixin:
         if not skip_alpha_features and caps.alpha_features:
             if self.config.enable_affective_dialog is not None:
                 config_kwargs["enable_affective_dialog"] = self.config.enable_affective_dialog
-            if self.config.proactivity is not None:
-                config_kwargs["proactivity"] = self.config.proactivity
+        proactivity = self._build_proactivity(skip_alpha_features)
+        if proactivity is not None:
+            config_kwargs["proactivity"] = proactivity
+            if caps.proactive_video and getattr(proactivity, "proactive_video", False):
+                logger.info("Proactive video on, he can speak up when the camera or screen changes")
         self._log_compat_notes(self.config.alpha_feature_notes())
 
         # Context window compression

@@ -70,6 +70,15 @@ class PersonalityManager:
             return {"id": self.current, "name": p.get("name"), "prompt": p.get("prompt", "")}
         return {"id": None, "name": "default"}
 
+    def get_active_prompt_block(self):
+        if not self.current or self.current not in self.personalities:
+            return ""
+        p = self.personalities[self.current]
+        prompt = (p.get("prompt") or "").strip()
+        if not prompt:
+            return ""
+        return f"Active personality: {p.get('name', self.current)}. Stay in it until told to switch.\n{prompt}"
+
     def get_available_text(self):
         lines = ["Available personalities:"]
         for pid, p in self.personalities.items():

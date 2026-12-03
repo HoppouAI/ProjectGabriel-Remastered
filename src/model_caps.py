@@ -25,6 +25,10 @@ class ModelCapabilities:
     tool_scheduling: bool = True      # SILENT/WHEN_IDLE/INTERRUPT on tool responses
     turn_complete_is_idle: bool = True  # false when the model keeps reasoning after a turn
     proactive_audio_forced: bool = False
+    proactive_video: bool = False     # proactivity.proactive_video, speaks up when the camera changes
+    context_updates: bool = False     # send_context_update for prompt/tool swaps without reconnecting
+    voice_ids: bool = False           # speech_config voice field, takes replicated voice_ / voicekey_ ids
+    deep_thinking: bool = False       # unified model running in its background reasoning mode
     vision_max_size: int = 768
     vision_quality: int = 60
     vision_min_interval: float = 2.0
@@ -33,6 +37,18 @@ class ModelCapabilities:
 # key = model name prefix, longest match wins so extended-thinking beats plain 3.8
 # grounding is off everywhere, its separate quota is ~zero on free keys and fails looking like a dead key
 _KNOWN_MODELS = {
+    # one endpoint, fast by default. low/medium/high flips it into the deep mode below
+    "gemini-4-live": dict(
+        family="4",
+        generation=4.0,
+        thinking="level",
+        thinking_levels=("minimal", "low", "medium", "high"),
+        google_search=False,
+        async_tools="optional",
+        proactive_video=True,
+        context_updates=True,
+        voice_ids=True,
+    ),
     "gemini-2.5-flash-native-audio-preview": dict(
         family="2.5",
         generation=2.5,
@@ -79,8 +95,21 @@ _KNOWN_MODELS = {
 }
 
 
+# same rules as 3.8 extended thinking: no blocking calls, no scheduling, wait for interaction_status
+_DEEP_MODES = {
+    "gemini-4-live": dict(
+        family="4-deep-thinking",
+        async_tools="required",
+        tool_scheduling=False,
+        turn_complete_is_idle=False,
+        deep_thinking=True,
+    ),
+}
+_DEEP_LEVELS = ("low", "medium", "high")
+
+
 # canonical ordering, used to pick the nearest allowed level when one is rejected
-_LEVEL_ORDER = ("minimal", "low", "medium", "high")
+_LEVEL_ORDER = ("minimal", "low", "medium", "high", "xhigh")
 
 # per-tool function call types an operator can set in tools.yml
 TOOL_TYPES = ("auto", "blocking", "non_blocking")
@@ -102,20 +131,36 @@ class CompatNote:
         return f"{self.setting}: {self.reason}"
 
 
-def resolve_model(model_name: str) -> ModelCapabilities:
+def _with_mode(key: str, profile: dict, thinking_level) -> dict:
+    """Swap in the deep thinking profile when a unified model is asked to think harder."""
+    deep = _DEEP_MODES.get(key)
+    if not deep or thinking_level is None:
+        return profile
+    want = str(thinking_level).lower().strip()
+    allowed = profile.get("thinking_levels") or ()
+    if want not in allowed:
+        want = _nearest_level(want, allowed) or ""
+    if want in _DEEP_LEVELS:
+        return {**profile, **deep}
+    return profile
+
+
+def resolve_model(model_name: str, thinking_level=None) -> ModelCapabilities:
     """Look up a model by name, falling back to guessing from its version."""
     name = (model_name or "").strip()
     lowered = name.lower()
 
     for key in sorted(_KNOWN_MODELS, key=len, reverse=True):
         if lowered.startswith(key):
-            return ModelCapabilities(name=name, **_KNOWN_MODELS[key])
+            return ModelCapabilities(name=name, **_with_mode(key, _KNOWN_MODELS[key], thinking_level))
 
     # unknown model. guess from the version number so a future release still runs.
-    match = re.search(r"gemini-(\d+)\.(\d+)", lowered)
+    match = re.search(r"gemini-(\d+)(?:\.(\d+))?", lowered)
     if match:
-        generation = float(f"{match.group(1)}.{match.group(2)}")
-        if generation >= 3.8:
+        generation = float(f"{match.group(1)}.{match.group(2) or 0}")
+        if generation >= 4.0:
+            profile = _with_mode("gemini-4-live", dict(_KNOWN_MODELS["gemini-4-live"]), thinking_level)
+        elif generation >= 3.8:
             profile = dict(_KNOWN_MODELS["gemini-3.8-live"])
         elif generation >= 3.0:
             profile = dict(_KNOWN_MODELS["gemini-3.1-flash-live"])
@@ -131,7 +176,9 @@ def resolve_model(model_name: str) -> ModelCapabilities:
         f"unrecognised model name '{name}', assuming newest Live behaviour. "
         f"if it misbehaves, add a profile for it in src/model_caps.py"
     )
-    return ModelCapabilities(name=name, known=False, **_KNOWN_MODELS["gemini-3.8-live"])
+    return ModelCapabilities(
+        name=name, known=False, **_with_mode("gemini-4-live", _KNOWN_MODELS["gemini-4-live"], thinking_level)
+    )
 
 
 def _nearest_level(level: str, allowed: tuple):
@@ -288,11 +335,48 @@ def check_alpha_features(
 
     if caps.proactive_audio_forced:
         reason = f"{caps.name} has proactive audio permanently on and no affective dialog, ignoring them"
+    elif caps.proactive_video:
+        reason = f"{caps.name} does not support these, ignoring them (use proactive_video instead)"
     else:
         reason = f"{caps.name} is a 3.x model and does not support these, ignoring them"
 
     notes.append(CompatNote(", ".join(offenders), reason))
     return notes
+
+
+VOICE_ID_PREFIXES = ("voice_", "voicekey_")
+DEFAULT_VOICE = "Puck"
+
+
+def resolve_voice(caps: ModelCapabilities, voice):
+    """(field, value, CompatNote list), field is 'voice' or 'prebuilt' for the speech config."""
+    notes: list[CompatNote] = []
+    name = str(voice or "").strip() or DEFAULT_VOICE
+    is_id = name.lower().startswith(VOICE_ID_PREFIXES)
+    if is_id and caps.voice_ids:
+        return "voice", name, notes
+    if is_id:
+        notes.append(CompatNote(
+            "voice",
+            f"{caps.name} cannot use replicated voice ids, using {DEFAULT_VOICE} instead",
+        ))
+        return "prebuilt", DEFAULT_VOICE, notes
+    return "prebuilt", name, notes
+
+
+def resolve_proactive_video(caps: ModelCapabilities, requested):
+    """(bool or None, CompatNote list). None means leave proactive video out of the config."""
+    notes: list[CompatNote] = []
+    if requested is None:
+        return None, notes
+    if not caps.proactive_video:
+        if requested:
+            notes.append(CompatNote(
+                "proactive_video",
+                f"{caps.name} does not support proactive video, ignoring it",
+            ))
+        return None, notes
+    return bool(requested), notes
 
 
 def interaction_status(server_content):
@@ -327,4 +411,8 @@ def describe(caps: ModelCapabilities) -> str:
         bits.append(f"async tools ({caps.async_tools})")
     if caps.turn_complete_is_idle is False:
         bits.append("needs interaction_status")
+    if caps.proactive_video:
+        bits.append("proactive video")
+    if caps.context_updates:
+        bits.append("live context updates")
     return ", ".join(bits)

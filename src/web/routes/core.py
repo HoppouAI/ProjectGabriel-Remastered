@@ -99,6 +99,19 @@ async def send_system_instruction(data: TextInput):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/api/update-context")
+async def update_context():
+    session = shared_state.get("session")
+    if not session or not getattr(session, "supports_context_updates", False):
+        raise HTTPException(status_code=400, detail="The current model or session cannot update its context live, reconnect instead")
+    config = getattr(session, "config", None)
+    if config is not None and hasattr(config, "reload_tools_cfg"):
+        config.reload_tools_cfg()
+    if await session.update_context(system_instruction=True, tools=True):
+        return {"message": "Prompt and tools updated"}
+    raise HTTPException(status_code=500, detail="Context update failed, check the console")
+
+
 @router.post("/api/switch-personality")
 async def switch_personality(data: PersonalityInput):
     personality_mgr = shared_state.get("personality_mgr")
@@ -107,7 +120,10 @@ async def switch_personality(data: PersonalityInput):
         raise HTTPException(status_code=400, detail="Personality manager not available")
     try:
         result = personality_mgr.switch(data.personality)
-        if "personality_prompt" in result and session and hasattr(session, "_session") and session._session:
+        updated = False
+        if result.get("result") == "ok" and session and getattr(session, "supports_context_updates", False):
+            updated = await session.update_context(system_instruction=True)
+        if not updated and "personality_prompt" in result and session and hasattr(session, "_session") and session._session:
             from google.genai import types
             await session.send_client_content_safe(
                 turns=types.Content(

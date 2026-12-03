@@ -176,7 +176,8 @@ class BotConfig:
     def model_capabilities(self):
         """What the configured Live model actually accepts. See src/model_caps.py."""
         from src.model_caps import resolve_model
-        return resolve_model(self.model)
+        level = self.thinking_level if self.thinking_enabled else None
+        return resolve_model(self.model, level)
 
     def resolve_thinking_config(self):
         """(ThinkingConfig kwargs or None, CompatNote list) for the current model."""

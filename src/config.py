@@ -10,7 +10,9 @@ from src.model_caps import (
     CompatNote,
     check_alpha_features,
     resolve_model,
+    resolve_proactive_video,
     resolve_thinking,
+    resolve_voice,
     resolve_tool_behavior,
     resolve_tool_scheduling,
 )
@@ -511,9 +513,12 @@ class Config:
 
         parts = [base.strip()]
         personalities_text = ""
+        active_personality = ""
         if personality_mgr:
             personalities_text = personality_mgr.get_available_text()
-        
+            getter = getattr(personality_mgr, "get_active_prompt_block", None)
+            active_personality = getter() if getter else ""
+
         # Get memory content for prompt
         memories_text = ""
         if self.memory_enabled:
@@ -531,6 +536,10 @@ class Config:
             content = content.replace("{available_personalities}", personalities_text)
             content = content.replace("{memories}", memories_text)
             parts.append(content.strip())
+
+        # survives reconnects, and on gemini 4 it gets pushed live on a switch
+        if active_personality:
+            parts.append(active_personality)
 
         # Plugins can inject extra context via
         # ctx.register_prompt_contributor(). Failures are swallowed inside
@@ -660,16 +669,33 @@ class Config:
         return self.get("gemini", "dynamic_tools", default=False)
 
     @property
+    def proactive_video(self):
+        return self.get("gemini", "proactive_video")
+
+    @property
+    def context_updates_enabled(self):
+        return bool(self.get("gemini", "context_updates", default=True))
+
+    @property
     def model_capabilities(self):
         """What the configured Live model actually accepts. See src/model_caps.py."""
-        return resolve_model(self.model)
+        # unified models change their rules with the thinking level, so it has to come along
+        level = self.thinking_level if self.thinking_enabled else None
+        return resolve_model(self.model, level)
+
+    @property
+    def live_context_updates(self):
+        return self.context_updates_enabled and self.model_capabilities.context_updates
+
+    def resolve_voice_config(self):
+        """(field, value, CompatNote list) for the speech config voice."""
+        return resolve_voice(self.model_capabilities, self.voice)
+
+    def resolve_proactive_video(self):
+        return resolve_proactive_video(self.model_capabilities, self.proactive_video)
 
     def resolve_thinking_config(self):
-        """(ThinkingConfig kwargs or None, CompatNote list) for the current model.
-
-        Applies the user's thinking settings to whatever this model supports,
-        dropping or nudging anything it would reject instead of erroring out.
-        """
+        """(ThinkingConfig kwargs or None, CompatNote list) for the current model, never rejects."""
         return resolve_thinking(
             self.model_capabilities,
             enabled=self.thinking_enabled,
@@ -711,8 +737,7 @@ class Config:
 
     @property
     def thinking_level(self):
-        # 3.x models only. minimal/low/medium/high, though 3.8 extended thinking
-        # rejects minimal and gets nudged up to low automatically.
+        # 3.x and 4 only. on gemini-4-live low and up switches on deep thinking mode
         return self.get("gemini", "thinking", "level")
 
     @property

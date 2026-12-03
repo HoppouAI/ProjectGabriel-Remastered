@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from google.genai import types
 from src.tools._base import BaseTool, register_tool
@@ -54,6 +55,10 @@ class PersonalityTools(BaseTool):
                 except Exception as e:
                     logger.warning(f"Avatar auto-switch failed: {e}")
             response = {k: v for k, v in result.items() if k != "avatar_id"}
+            if result.get("result") == "ok":
+                live = getattr(self.handler, "live_session", None)
+                if live is not None and getattr(live, "supports_context_updates", False):
+                    asyncio.create_task(live.update_context(system_instruction=True))
             return response
         elif name == "getCurrentPersonality":
             result = self.personality.get_current()

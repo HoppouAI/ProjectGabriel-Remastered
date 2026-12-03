@@ -9,7 +9,7 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 
-from src.model_caps import interaction_is_idle
+from src.model_caps import interaction_is_idle, resolve_voice
 from src.quota import is_rate_limit, quota_hint
 
 logger = logging.getLogger(__name__)
@@ -50,6 +50,13 @@ class GeminiTextSession:
 
     def _build_config(self):
         transcription_config = types.AudioTranscriptionConfig()
+        field, voice, _notes = resolve_voice(self.config.model_capabilities, self.config.voice)
+        if field == "voice":
+            voice_config = types.VoiceConfig(voice=voice)
+        else:
+            voice_config = types.VoiceConfig(
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)
+            )
 
         config_kwargs = dict(
             response_modalities=["AUDIO"],
@@ -61,13 +68,7 @@ class GeminiTextSession:
             tools=self.tool_handler.get_declarations(),
             input_audio_transcription=transcription_config,
             output_audio_transcription=transcription_config,
-            speech_config=types.SpeechConfig(
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                        voice_name=self.config.voice
-                    )
-                )
-            ),
+            speech_config=types.SpeechConfig(voice_config=voice_config),
             realtime_input_config=types.RealtimeInputConfig(
                 automatic_activity_detection=types.AutomaticActivityDetection(
                     disabled=True

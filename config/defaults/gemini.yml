@@ -3,14 +3,15 @@
 
 gemini:
   # Gemini Live model - must support native audio
-  # Options: "gemini-3.8-live" (fastest, reasons on its own)
-  #          "gemini-3.8-live-extended-thinking" (thinks harder, background reasoning)
-  #          "gemini-3.1-flash-live-preview" (previous gen)
-  #          "gemini-2.5-flash-native-audio-preview-09-2025" (legacy)
+  # Options: "gemini-4-live" (newest. fast by default, thinks harder when the
+  #                            thinking level below is low, medium or high)
+  #          "gemini-3.8-live" (previous gen, reasons on its own)
+  #          "gemini-3.8-live-extended-thinking" (previous gen, background reasoning)
+  #          "gemini-3.1-flash-live-preview" (older)
   #          "gemini-2.5-flash-native-audio-preview-12-2025" (legacy)
   # Any other Live model name works too. Unknown ones fall back to the closest
   # generation by version number and say so in the console on startup.
-  model: "gemini-3.1-flash-live-preview"
+  model: "gemini-4-live"
 
   # System prompt -- select a named prompt from config/prompts/prompts.yml
   prompt: "default"
@@ -24,8 +25,13 @@ gemini:
   dynamic_tools: false
 
   # ── Voice Configuration ──
-  # Prebuilt voice name. Available voices:
+  # Prebuilt voice name. Every model has these:
   #   Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, Zephyr
+  # gemini-4-live also has 2,000+ more preset voices. Browse them in Google AI
+  # Studio or run .venv\Scripts\python.exe scripts\list_gemini_voices.py, then paste
+  # the name here. It also takes a replicated voice id (starts with voice_ or
+  # voicekey_) if your Google project is on the tier that allows voice
+  # replication. Other models fall back to Puck when given an id.
   voice: "Puck"
 
   # ── Voice Activity Detection (VAD) ──
@@ -95,8 +101,12 @@ gemini:
     # Ignored on 3.1 and 3.8 models, which use levels instead.
     budget: 1024
 
-    # Thinking depth, 3.1 and 3.8 models only.
+    # Thinking depth, 3.1, 3.8 and 4 models.
     # Options: "minimal" (lowest latency), "low", "medium", "high"
+    # gemini-4-live: "minimal" is the fast mode. "low", "medium" and "high"
+    # switch it into deep thinking mode, where it reasons in the background
+    # while it talks. In that mode every tool runs in the background (it
+    # rejects tools that make it wait), so expect slower but smarter replies.
     # gemini-3.8-live-extended-thinking does not accept "minimal", so leaving
     # it here gets bumped up to "low" for you.
     # gemini-3.8-live reasons on its own and takes no thinking settings at all.
@@ -105,11 +115,26 @@ gemini:
 
     # Whether to include thought summaries in server responses.
     # Useful for debugging what the model is reasoning about.
-    # Not available on gemini-3.8-live.
+    # Not available on gemini-3.8-live. Token budgets and "xhigh" do not exist
+    # on gemini-4-live, the budget above is ignored there and "xhigh" becomes "high".
     include_thoughts: false
 
+  # ── Gemini 4 Live Features ──
+  # Skipped automatically on older models, with the reason in the console.
+  #
+  # Proactive video: lets Gabriel speak up on his own when what he sees changes
+  # (someone walks into view, the screen changes) instead of only answering
+  # when spoken to. Needs vision turned on in config/vision.yml.
+  # true = on, false = off, null = leave it to the model's default.
+  proactive_video: null
+  #
+  # Live context updates: when you switch personality, the new prompt is pushed
+  # straight into the running session instead of being sent as a chat message,
+  # so it sticks for the rest of the session. false = always use the old way.
+  context_updates: true
+
   # ── Advanced Live Features (require v1alpha API, 2.5 models only, auto-fallback if unsupported) ──
-  # These are NOT supported on 3.1 and 3.8 models and will be automatically skipped.
+  # These are NOT supported on 3.1, 3.8 and 4 models and will be automatically skipped.
   # enable_affective_dialog: true   # Emotional/expressive responses
   # proactivity: null                # Model proactivity level (float), null = default
 
