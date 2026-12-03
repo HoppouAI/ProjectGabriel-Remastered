@@ -77,7 +77,12 @@ class PersonalityManager:
         prompt = (p.get("prompt") or "").strip()
         if not prompt:
             return ""
-        return f"Active personality: {p.get('name', self.current)}. Stay in it until told to switch.\n{prompt}"
+        name = p.get("name", self.current)
+        return (
+            f"ACTIVE PERSONALITY OVERRIDE: you are currently playing {name}. This replaces the persona, name, "
+            f"voice, accent and speaking rules above until you are switched to another personality. "
+            f"Everything else (tools, guardrails, memories) still applies.\n{prompt}"
+        )
 
     def get_available_text(self):
         lines = ["Available personalities:"]

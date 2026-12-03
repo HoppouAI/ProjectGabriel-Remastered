@@ -120,10 +120,10 @@ async def switch_personality(data: PersonalityInput):
         raise HTTPException(status_code=400, detail="Personality manager not available")
     try:
         result = personality_mgr.switch(data.personality)
-        updated = False
         if result.get("result") == "ok" and session and getattr(session, "supports_context_updates", False):
-            updated = await session.update_context(system_instruction=True)
-        if not updated and "personality_prompt" in result and session and hasattr(session, "_session") and session._session:
+            await session.update_context(system_instruction=True)
+        # the prompt update alone doesnt make him switch mid convo, he still needs the nudge
+        if "personality_prompt" in result and session and hasattr(session, "_session") and session._session:
             from google.genai import types
             await session.send_client_content_safe(
                 turns=types.Content(
