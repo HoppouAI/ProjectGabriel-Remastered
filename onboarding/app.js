@@ -97,14 +97,8 @@ async function init() {
 function applyDefaults() {
   if (defaults.app_name) $('#app_name').value = defaults.app_name;
   if (defaults.gemini) {
-    if (defaults.gemini.model) {
-      const opt = $(`#gemini_model option[value="${defaults.gemini.model}"]`);
-      if (opt) opt.selected = true;
-    }
-    if (defaults.gemini.voice) {
-      const opt = $(`#gemini_voice option[value="${defaults.gemini.voice}"]`);
-      if (opt) opt.selected = true;
-    }
+    selectOrAdd($('#gemini_model'), defaults.gemini.model);
+    selectOrAdd($('#gemini_voice'), defaults.gemini.voice);
     if (defaults.gemini.temperature != null) {
       $('#gemini_temp').value = defaults.gemini.temperature;
       $('#tempVal').textContent = defaults.gemini.temperature;
@@ -191,18 +185,12 @@ function prefillFromExisting(cfg) {
         list.appendChild(row);
       });
     }
-    if (g.model) {
-      const opt = $(`#gemini_model option[value="${g.model}"]`);
-      if (opt) opt.selected = true;
-    }
+    selectOrAdd($('#gemini_model'), g.model);
     if (g.prompt) {
       const opt = $(`#gemini_prompt option[value="${g.prompt}"]`);
       if (opt) opt.selected = true;
     }
-    if (g.voice) {
-      const opt = $(`#gemini_voice option[value="${g.voice}"]`);
-      if (opt) opt.selected = true;
-    }
+    selectOrAdd($('#gemini_voice'), g.voice);
     if (g.temperature != null) {
       $('#gemini_temp').value = g.temperature;
       $('#tempVal').textContent = g.temperature;
@@ -358,8 +346,24 @@ function updateVadOptions() {
   $('#vadAutoOptions').classList.toggle('visible', mode === 'auto');
 }
 
+// keeps a saved value the dropdown doesnt list, otherwise saving would swap it for the first option
+function selectOrAdd(sel, value) {
+  if (!sel || value == null || value === '') return;
+  const v = String(value);
+  let opt = Array.from(sel.options).find(o => o.value === v);
+  if (!opt) {
+    opt = document.createElement('option');
+    opt.value = v;
+    opt.textContent = v;
+    sel.appendChild(opt);
+  }
+  opt.selected = true;
+}
+
 function thinkingModeFor(model) {
   // matches the profiles in src/model_caps.py
+  const gen = /gemini-(\d+)/.exec(model);
+  if (gen && Number(gen[1]) >= 4) return 'level';
   if (model.includes('3.8-live-extended-thinking')) return 'level';
   if (model.includes('3.8-live')) return 'none';
   if (model.includes('3.1')) return 'level';
