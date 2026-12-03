@@ -142,6 +142,16 @@ gemini:
   model: "gemini-3.8-live"
 ```
 
+### Upgrading to the Gemini 4 Live update
+
+This update moves Gabriel to `gemini-4-live` and to version 3 of Google's `google-genai` library. A few things changed:
+
+- **Update the library once.** The new version is required. Run `setup.bat` again, or run `.\bin\uv.exe pip install google-genai==3.7.0` from the Gabriel folder. Without it Gemini 4 Live features fail to start.
+- **The default model is now `gemini-4-live`.** If you never set a model yourself, you are switched over automatically. If `config/gemini.yml` names a model, that one is kept. `gemini-3.8-live` and the extended thinking model still work.
+- **Your thinking level decides how `gemini-4-live` behaves.** `minimal` (the default) is the fast mode. `low`, `medium` and `high` switch on deep thinking mode, where every tool runs in the background and replies take longer. Check the `level` line under `thinking` in `config/gemini.yml` if he feels slower than before.
+- **Personality switches stick.** The active personality is now part of his prompt, so it survives reconnects. On `gemini-4-live` a switch is pushed straight into the running session.
+- **Plugins that talk to Gemini directly** keep working. Gabriel tells the library to keep using Google's `v1beta` API, which is what version 2 used, so preview models and the `-latest` aliases still exist. A plugin that imports `httpx` itself needs to keep `httpx` in its own requirements, the library no longer installs it.
+
 Upgrading from an older version with a single `config.yml`? Just start Gabriel. He splits it into the new files on startup and keeps the old one as `config.yml.bak`.
 
 Prompt files live in `config/prompts/`. Personalities live in `config/prompts/personalities.yml`.
@@ -152,14 +162,31 @@ Any Gemini Live model works. Set `model` under the `gemini` section in `config/g
 
 | Model | Notes |
 |:---|:---|
-| `gemini-3.8-live` | Fastest. Reasons on its own, no thinking settings needed. |
-| `gemini-3.8-live-extended-thinking` | Thinks harder in the background. Slower, better at multi-step problems. |
-| `gemini-3.1-flash-live-preview` | Previous generation. |
+| `gemini-4-live` | Default. Fast at thinking level `minimal`, thinks harder in the background at `low`, `medium` or `high`. Has proactive video, live context updates and 2,000+ voices. |
+| `gemini-3.8-live` | Previous generation. Reasons on its own, no thinking settings needed. |
+| `gemini-3.8-live-extended-thinking` | Previous generation deep thinking model. Replaced by `gemini-4-live` at a higher thinking level. |
+| `gemini-3.1-flash-live-preview` | Older generation. |
 | `gemini-2.5-flash-native-audio-preview-*` | Legacy models. |
 
-Older and newer models are all supported. Anything not recognised falls back to the closest generation based on the version number and says so in the console on startup.
+Older and newer models are all supported. Anything not recognized falls back to the closest generation based on the version number and says so in the console on startup.
 
-**Thinking settings fix themselves.** The `thinking` section has a token budget for 2.5 models and a level for 3.x models. Whichever one your model does not understand gets dropped automatically, and the reason is printed on startup. Picking the wrong one cannot break a session.
+**Thinking settings fix themselves.** The `thinking` section has a token budget for 2.5 models and a level for 3.x and 4 models. Whichever one your model does not understand gets dropped automatically, and the reason is printed on startup. Picking the wrong one cannot break a session.
+
+### Gemini 4 Live features
+
+These only work on `gemini-4-live`. On older models they are skipped, and the console says why.
+
+**Proactive video.** Gabriel can speak up on his own when what he sees changes, like someone walking into view, instead of only answering when spoken to. Turn vision on in `config/vision.yml`, then open `config/gemini.yml` and set `proactive_video` to `true` under the `gemini` section.
+
+**Live context updates.** When you switch his personality from the WebUI, or he switches it himself, the new prompt goes straight into the running session with no reconnect. The WebUI can also push a fresh prompt and tool list into the session through `POST /api/update-context`, handy after editing `config/tools.yml`. To turn it off, set `context_updates` to `false` under the `gemini` section in `config/gemini.yml`.
+
+**More voices.** On top of the eight classic voices there are over 2,000 presets. To browse them, run:
+
+```bash
+.venv\Scripts\python.exe scripts\list_gemini_voices.py --search calm
+```
+
+Then put the name from the first column into the `voice` line under `gemini` in `config/gemini.yml`. `--gender`, `--language` and `--mine` narrow the list. Replicated voices (ids starting with `voice_` or `voicekey_`) work too if your Google project is on a tier that allows voice replication. Designed voices are not supported by the model.
 
 ### Mind
 
@@ -212,11 +239,11 @@ tools:
 
 | Value | What happens |
 |:---|:---|
-| `auto` | Default. Blocking on 2.5 and 3.1. On `gemini-3.8-live` each built-in tool gets a sensible pick: actions like emotes, movement and music run in the background silently, quick lookups like the time block, and slow lookups like web search run in the background and get mentioned when they finish. Plugin tools run in the background. |
+| `auto` | Default. Blocking on 2.5 and 3.1. On `gemini-3.8-live` and `gemini-4-live` (fast mode) each built-in tool gets a sensible pick: actions like emotes, movement and music run in the background silently, quick lookups like the time block, and slow lookups like web search run in the background and get mentioned when they finish. Plugin tools run in the background. |
 | `blocking` | The model pauses and waits for the result before saying anything else. Predictable ordering, but the conversation stalls while the tool runs. |
 | `non_blocking` | The tool runs in the background and the model keeps talking. Use this for anything slow. |
 
-`gemini-3.8-live-extended-thinking` rejects blocking function calls outright, so every tool is switched to non-blocking automatically on that model.
+`gemini-3.8-live-extended-thinking`, and `gemini-4-live` at thinking level `low`, `medium` or `high`, reject blocking function calls outright, so every tool is switched to non-blocking automatically there. Those modes also ignore `scheduling`.
 
 **`scheduling`** only applies to non-blocking tools, and decides what the model does when the result arrives:
 
@@ -258,7 +285,7 @@ No. Gabriel is just the project name and the default app name. Change `app_name`
 <details>
 <summary><strong>"How do I change the AI's voice?"</strong></summary>
 
-Set the `voice` field under `gemini` in `config/gemini.yml` to any of the eight built-in names: Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, or Zephyr. Puck and Kore are the most popular. You can also use external TTS providers like Hoppou or Chirp 3 HD through the local backend.
+Set the `voice` field under `gemini` in `config/gemini.yml` to any of the eight built-in names: Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, or Zephyr. Puck and Kore are the most popular. On `gemini-4-live` you can pick from over 2,000 more, see [Gemini 4 Live features](#gemini-4-live-features). You can also use external TTS providers like Hoppou or Chirp 3 HD through the local backend.
 
 </details>
 

@@ -65,8 +65,8 @@ The short `tool: true/false` form still works and is the same as
 `tool: {enabled: true}`. Use the long form when you want to set a type.
 
 type:                    # when the model has to wait for a tool result
-  auto         default. blocking on older models. on gemini-3.8-live
-               built-in actions (emotes, movement, music) run in the
+  auto         default. blocking on older models. on gemini-3.8-live and
+               gemini-4-live (fast mode) built-in actions (emotes, movement, music) run in the
                background silently, quick lookups block, and slow
                lookups (web search, memory recall) run in the background
                and get mentioned when done. plugin tools run in the
@@ -74,8 +74,9 @@ type:                    # when the model has to wait for a tool result
   blocking     the model pauses and waits for the result. Predictable
                ordering, but the conversation stalls while the tool runs.
   non_blocking the tool runs in the background and the model keeps
-               talking. Required by gemini-3.8-live-extended-thinking,
-               which rejects blocking calls outright.
+               talking. Required by gemini-3.8-live-extended-thinking
+               and gemini-4-live at thinking level low or higher, which
+               reject blocking calls outright.
 
 scheduling:              # only used by non-blocking tools
   when_idle    default. model finishes what it is saying, then mentions
