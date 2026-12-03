@@ -129,9 +129,16 @@ gemini:
   # true = on, false = off, null = leave it to the model's default.
   proactive_video: null
   #
-  # Live context updates: when you switch personality, the new prompt is pushed
-  # straight into the running session instead of being sent as a chat message,
-  # so it sticks for the rest of the session. false = always use the old way.
+  # Realtime video: Google's intended proactive video setup. Steady 1 frame a
+  # second (the most the API takes), no slowing down when idle, keeps watching
+  # while he talks, and proactive audio plus video turned on together. He reacts
+  # to what he sees much faster, but it uses a lot more tokens. Turns proactive
+  # video on by itself. Only used on gemini-4-live, ignored on everything else.
+  realtime_video: false
+  #
+  # Live context updates: when you switch personality, the new prompt is also
+  # pushed into the running session so it sticks through reconnects.
+  # false = only send the switch as a chat message like older models.
   context_updates: true
 
   # ── Advanced Live Features (require v1alpha API, 2.5 models only, auto-fallback if unsupported) ──

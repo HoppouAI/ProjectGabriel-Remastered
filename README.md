@@ -178,6 +178,8 @@ These only work on `gemini-4-live`. On older models they are skipped, and the co
 
 **Proactive video.** Gabriel can speak up on his own when what he sees changes, like someone walking into view, instead of only answering when spoken to. Turn vision on in `config/vision.yml`, then open `config/gemini.yml` and set `proactive_video` to `true` under the `gemini` section.
 
+**Realtime video.** The full setup Google intends for proactive video: a steady 1 frame per second (the most the API takes), no slowing down while nobody is talking, frames keep coming while he talks, and proactive audio and video switched on together. He notices and reacts to changes much faster, but it costs a lot more tokens. Set `realtime_video` to `true` under the `gemini` section in `config/gemini.yml`. It turns proactive video on by itself and only does anything on `gemini-4-live`. If his vision captures a screen that shows the WebUI, he can read his own chat log and start answering it, so point vision at VRChat instead.
+
 **Live context updates.** When you switch his personality from the WebUI, or he switches it himself, the new prompt goes straight into the running session with no reconnect. The WebUI can also push a fresh prompt and tool list into the session through `POST /api/update-context`, handy after editing `config/tools.yml`. To turn it off, set `context_updates` to `false` under the `gemini` section in `config/gemini.yml`.
 
 **More voices.** On top of the eight classic voices there are over 2,000 presets. To browse them, run:

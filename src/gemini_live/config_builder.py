@@ -13,7 +13,7 @@ class ConfigBuilderMixin:
     def _needs_alpha_api(self):
         """True when alpha only config fields will be sent, the connection is always v1alpha either way."""
         caps = self.config.model_capabilities
-        if caps.proactive_video and self.config.proactive_video is not None:
+        if caps.proactive_video and (self.config.proactive_video is not None or self.config.realtime_video_active):
             return True
         if not caps.alpha_features:
             return False
@@ -66,6 +66,9 @@ class ConfigBuilderMixin:
         self._log_compat_notes(notes)
         if video is None:
             return None
+        if self.config.realtime_video_active:
+            # same shape as googles proactive video sample, audio has to be on for video to work
+            return types.ProactivityConfig(proactive_audio=True, proactive_video=True)
         return types.ProactivityConfig(proactive_video=video)
 
     def _build_config(self, skip_alpha_features=False):
@@ -109,7 +112,9 @@ class ConfigBuilderMixin:
             output_audio_transcription=transcription_config,
             speech_config=types.SpeechConfig(voice_config=self._build_voice_config()),
             realtime_input_config=types.RealtimeInputConfig(
-                automatic_activity_detection=vad_config
+                automatic_activity_detection=vad_config,
+                # proactive video only works when every frame lands in the turn, not just frames during speech
+                turn_coverage=types.TurnCoverage.TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO if self.config.realtime_video_active else None,
             ),
             session_resumption=types.SessionResumptionConfig(
                 handle=self._session_handle
@@ -139,7 +144,9 @@ class ConfigBuilderMixin:
         proactivity = self._build_proactivity(skip_alpha_features)
         if proactivity is not None:
             config_kwargs["proactivity"] = proactivity
-            if caps.proactive_video and getattr(proactivity, "proactive_video", False):
+            if self.config.realtime_video_active:
+                logger.info("Realtime video on, steady 1 fps frames with proactive audio and video like googles reference setup")
+            elif caps.proactive_video and getattr(proactivity, "proactive_video", False):
                 logger.info("Proactive video on, he can speak up when the camera or screen changes")
         self._log_compat_notes(self.config.alpha_feature_notes())
 

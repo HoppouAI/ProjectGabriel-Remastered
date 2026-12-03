@@ -692,7 +692,17 @@ class Config:
         return resolve_voice(self.model_capabilities, self.voice)
 
     def resolve_proactive_video(self):
-        return resolve_proactive_video(self.model_capabilities, self.proactive_video)
+        requested = True if self.realtime_video_active else self.proactive_video
+        return resolve_proactive_video(self.model_capabilities, requested)
+
+    @property
+    def realtime_video(self):
+        return bool(self.get("gemini", "realtime_video", default=False))
+
+    @property
+    def realtime_video_active(self):
+        # googles intended proactive video setup, only on models that have proactive video (gemini 4)
+        return self.realtime_video and self.vision_enabled and self.model_capabilities.proactive_video
 
     def resolve_thinking_config(self):
         """(ThinkingConfig kwargs or None, CompatNote list) for the current model, never rejects."""

@@ -1,10 +1,4 @@
-"""Screen capture / vision streaming loop for the Gemini Live session.
-
-Grabs the configured monitor with mss, downscales + JPEG-encodes via PIL,
-and drops the frames into the same realtime out queue the audio loop uses.
-Honors the vision_* config knobs and auto-tunes size/quality/interval on
-models where frames cost more, per src/model_caps.py.
-"""
+"""Screen capture loop that feeds jpeg frames into the live session's realtime queue."""
 
 import asyncio
 import io
@@ -14,6 +8,9 @@ import mss
 from PIL import Image
 
 logger = logging.getLogger(__name__)
+
+# live api takes at most 1 frame a second
+REALTIME_VIDEO_INTERVAL = 1.0
 
 
 class VisionLoopMixin:
@@ -53,20 +50,29 @@ class VisionLoopMixin:
             monitor = sct.monitors[monitor_idx]
             logger.debug(f"Capturing monitor {monitor_idx}: {monitor['width']}x{monitor['height']}")
         interval = self.config.vision_interval
-        # newer models cost more per frame, so slow the loop down unless the user asked for faster
         caps = self.config.model_capabilities
-        if caps.vision_token_cap and interval < caps.vision_min_interval:
-            interval = caps.vision_min_interval
-            logger.info(f"Vision interval increased to {interval}s for {caps.family} models (token optimization)")
+        realtime = self.config.realtime_video_active
         pause_on_output = self.config.vision_pause_on_output
         pause_on_idle = self.config.vision_pause_on_idle
         idle_interval = self.config.vision_idle_interval
+        if realtime:
+            # proactive video reacts per frame, so give it the steady max rate the api takes
+            interval = REALTIME_VIDEO_INTERVAL
+            pause_on_output = False
+            pause_on_idle = False
+            logger.info(f"Realtime video: steady {1 / interval:g} fps, no idle slowdown, keeps watching while he talks")
+        elif caps.vision_token_cap and interval < caps.vision_min_interval:
+            # newer models cost more per frame, so slow the loop down unless the user asked for faster
+            interval = caps.vision_min_interval
+            logger.info(f"Vision interval increased to {interval}s for {caps.family} models (token optimization)")
         if pause_on_output:
             logger.debug("Vision pause enabled (skips frames during speech/music, not live music)")
         if pause_on_idle:
             logger.debug(f"Vision slows to {idle_interval}s interval when idle (normal: {interval}s)")
+        loop = asyncio.get_running_loop()
         try:
             while True:
+                started = loop.time()
                 current_interval = interval
                 # Slow down when AI is idle (nobody talking, no active tasks)
                 if pause_on_idle and self._is_idle:
@@ -92,7 +98,10 @@ class VisionLoopMixin:
                             self._out_queue.put_nowait(("video", frame))
                         except asyncio.QueueFull:
                             pass
-                await asyncio.sleep(current_interval)
+                if realtime:
+                    await asyncio.sleep(max(0.0, current_interval - (loop.time() - started)))
+                else:
+                    await asyncio.sleep(current_interval)
         except asyncio.CancelledError:
             pass
         except Exception as e:
