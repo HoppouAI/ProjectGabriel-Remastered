@@ -1,4 +1,4 @@
-google-genai==2.23.0
+google-genai==3.7.0
 pyaudio
 python-osc
 pyyaml
