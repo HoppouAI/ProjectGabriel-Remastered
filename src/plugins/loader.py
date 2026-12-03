@@ -324,10 +324,10 @@ class PluginManager:
             logger.debug(f"plugin '{name}' {msg}")
             record_plugin_issue(name, "warning", msg)
 
-        # Check declared python deps. Never auto pip install -- that
-        # would be a footgun. Just warn so the user knows what to install.
+        # only warn about missing deps, never auto pip install
         for req in manifest.get("requirements", []) or []:
-            pkg_name = re.split(r"[<>=!~ ]", req, 1)[0].strip()
+            # extras like yt-dlp[default] arent part of the dist name
+            pkg_name = re.split(r"[<>=!~\[; ]", req, 1)[0].strip()
             if not pkg_name:
                 continue
             if not _requirement_installed(pkg_name):
