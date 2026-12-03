@@ -568,6 +568,11 @@ class GeminiLiveSession(ReceiveLoopMixin, AudioLoopsMixin, VisionLoopMixin, Conf
                 # reported any settings it had to drop or change.
                 caps = self.config.model_capabilities
                 logger.info(f"Model profile: {caps.family} ({describe_caps(caps)})")
+                if caps.deep_thinking and caps.generation >= 4:
+                    logger.warning(
+                        "Gemini 4 deep thinking mode often skips tool calls right now, he says he will do it and never does. "
+                        "Set the thinking level to minimal in config/gemini.yml if tools matter"
+                    )
                 if not self.config.google_search_enabled and caps.google_search is False:
                     logger.info("Google Search grounding off by default for this model (set google_search: true to force it on)")
                 elif not self.config.google_search_enabled and self._grounding_fallback_failed:

@@ -107,6 +107,7 @@ gemini:
     # switch it into deep thinking mode, where it reasons in the background
     # while it talks. In that mode every tool runs in the background (it
     # rejects tools that make it wait), so expect slower but smarter replies.
+    # heads up: right now deep mode often says it will use a tool and never does, stick to "minimal" if tools matter.
     # gemini-3.8-live-extended-thinking does not accept "minimal", so leaving
     # it here gets bumped up to "low" for you.
     # gemini-3.8-live reasons on its own and takes no thinking settings at all.
