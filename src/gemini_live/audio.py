@@ -237,7 +237,7 @@ class AudioLoopsMixin:
                 audio_data = await self._audio_in_queue.get()
                 if self._stream_closing:
                     return
-                audio_data = self.audio.process_output_audio(audio_data)
+                audio_data = self.audio.process_output_audio(audio_data, gemini_voice=self._tts is None)
                 if audio_data:
                     if self._save_audio:
                         self._record_output_audio(audio_data)

@@ -93,6 +93,54 @@ class _PitchShifter:
         return np.zeros(n, dtype=np.float32)
 
 
+def _peak_sos(sr, f0, gain_db, q):
+    a = 10 ** (gain_db / 40)
+    w0 = 2 * np.pi * f0 / sr
+    al = np.sin(w0) / (2 * q)
+    c = np.cos(w0)
+    a0 = 1 + al / a
+    return [(1 + al * a) / a0, -2 * c / a0, (1 - al * a) / a0, 1.0, -2 * c / a0, (1 - al / a) / a0]
+
+
+def _high_shelf_sos(sr, f0, gain_db):
+    a = 10 ** (gain_db / 40)
+    w0 = 2 * np.pi * f0 / sr
+    c = np.cos(w0)
+    al = np.sin(w0) / 2 * np.sqrt(2)
+    sa = 2 * np.sqrt(a) * al
+    a0 = (a + 1) - (a - 1) * c + sa
+    return [
+        a * ((a + 1) + (a - 1) * c + sa) / a0,
+        -2 * a * ((a - 1) + (a + 1) * c) / a0,
+        a * ((a + 1) + (a - 1) * c - sa) / a0,
+        1.0,
+        2 * ((a - 1) - (a + 1) * c) / a0,
+        ((a + 1) - (a - 1) * c - sa) / a0,
+    ]
+
+
+class _HissFilter:
+    """Streaming peak cut plus high shelf, keeps filter state between chunks."""
+
+    def __init__(self, sample_rate, freq, cut_db, q, shelf_freq, shelf_db):
+        from scipy.signal import sosfilt_zi
+        nyq = sample_rate / 2
+        rows = []
+        if cut_db > 0 and 0 < freq < nyq:
+            rows.append(_peak_sos(sample_rate, freq, -cut_db, max(q, 0.1)))
+        if shelf_db > 0 and 0 < shelf_freq < nyq:
+            rows.append(_high_shelf_sos(sample_rate, shelf_freq, -shelf_db))
+        self.sos = np.array(rows) if rows else None
+        self.zi = sosfilt_zi(self.sos) * 0.0 if rows else None
+
+    def process(self, samples: np.ndarray) -> np.ndarray:
+        if self.sos is None or len(samples) == 0:
+            return samples
+        from scipy.signal import sosfilt
+        out, self.zi = sosfilt(self.sos, samples, zi=self.zi)
+        return out.astype(np.float32)
+
+
 class _ResamplingInputStream:
     """Wraps a PyAudio input stream open at native_rate so callers can read at
     target_rate. Used when the device wont open at the rate Gemini wants
@@ -189,7 +237,28 @@ class AudioManager:
         self._lq_glitch = 0.03       # Glitch probability per chunk (0.0-0.2)
         self._external_music_active = False
         self._external_music_started_at: float | None = None
+        self._hiss_filter = None
         self._setup_devices()
+
+    def _get_hiss_filter(self):
+        if self._hiss_filter is None:
+            get = lambda key, default: self.config.get("audio", "hiss_filter", key, default=default)
+            if not get("enabled", True):
+                self._hiss_filter = False
+            else:
+                try:
+                    self._hiss_filter = _HissFilter(
+                        self.config.receive_sample_rate,
+                        float(get("freq", 10100)),
+                        float(get("cut_db", 10)),
+                        float(get("q", 1.4)),
+                        float(get("shelf_freq", 9000)),
+                        float(get("shelf_db", 4)),
+                    )
+                except Exception as e:
+                    logger.warning(f"Hiss filter disabled, bad settings: {e}")
+                    self._hiss_filter = False
+        return self._hiss_filter or None
 
     def _setup_devices(self):
         if self.config.input_device is not None:
@@ -334,17 +403,22 @@ class AudioManager:
             fade_progress = (elapsed - MUSIC_FADEOUT_START) / (MUSIC_FADEOUT_END - MUSIC_FADEOUT_START)
             return 1.0 - fade_progress
 
-    def process_output_audio(self, data: bytes) -> bytes:
+    def process_output_audio(self, data: bytes, gemini_voice: bool = False) -> bytes:
         """Process AI voice output with boost/distortion and music fade."""
         # Get volume multiplier based on music state
         voice_mult = self.get_voice_volume_multiplier()
-        
+
         # If completely muted, return silence
         if voice_mult == 0.0:
             return b'\x00' * len(data)
-        
+
         samples = np.frombuffer(data, dtype=np.int16).astype(np.float32)
-        
+
+        if gemini_voice:
+            hiss = self._get_hiss_filter()
+            if hiss is not None:
+                samples = hiss.process(samples)
+
         # Apply boost if set
         if self.boost_level > 0:
             gain = 1.0 + (self.boost_level * 0.8)

@@ -106,6 +106,15 @@ audio:
     fade_in_ms: 500                # Fade-in duration in milliseconds
     fade_out_ms: 800               # Fade-out duration in milliseconds
 
+  # tames the harsh ~10 kHz static on gemini-4-live voices, only touches Gemini's own audio
+  hiss_filter:
+    enabled: true
+    freq: 10100                    # Center of the cut in Hz
+    cut_db: 10                     # How much to cut at the center
+    q: 1.4                         # Width of the cut, lower is wider
+    shelf_freq: 9000               # Everything above this gets turned down a bit too
+    shelf_db: 4                    # How much to turn it down, 0 to skip the shelf
+
   # Real-time voice pitch shifting -- allows the AI to shift its voice pitch
   # up or down in semitones via the setVoicePitch tool, like a voice changer.
   pitch_shift:
