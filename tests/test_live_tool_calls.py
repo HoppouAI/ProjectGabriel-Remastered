@@ -2,6 +2,7 @@
 import asyncio
 import sys
 import time
+from collections import deque
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -98,6 +99,9 @@ class Harness(ReceiveLoopMixin, AudioLoopsMixin, ChatboxFormattersMixin):
         self._chatbox_task = None
         self._transcript_buffer = ""
         self._input_transcript_buffer = ""
+        self._recent_model_lines = deque(maxlen=8)
+        self._input_held = False
+        self._input_shown = False
         self._pending_finalize_task = None
         self._audio_in_queue = asyncio.Queue()
         self._playback_interrupted = False
@@ -301,6 +305,50 @@ def test_old_session_tool_finishing_late_leaves_new_gate_alone():
         await asyncio.sleep(SLOW)
         assert old.tool_responses == []
         assert h._tool_call_pending and h._blocking_tool_calls == 1
+    asyncio.run(go())
+
+
+def heard(text):
+    return types.LiveServerMessage(server_content=types.LiveServerContent(input_transcription=types.Transcription(text=text)))
+
+
+def test_own_words_sent_back_as_mic_input_are_dropped():
+    async def go():
+        h = Harness(FakeConfig("gemini-4-live"))
+        line = "Huh? What was that, bhai? You just throwing random numbers at me now?"
+        session, loop_task = await run_script(h, [
+            audio(text=line), done(),
+            heard("Huh? What was that, "), heard("bhai? You just throwing random numbers at me now?"),
+            heard(" no I asked about the song"),
+        ], 0.05)
+        await stop(loop_task)
+        assert h._input_shown and not h._input_held
+        streamed = [c.args[0] for c in h._conv_logger.stream_user_message.call_args_list]
+        assert streamed == ["no I asked about the song"], streamed
+    asyncio.run(go())
+
+
+def test_held_echo_is_dropped_when_the_turn_ends():
+    async def go():
+        h = Harness(FakeConfig("gemini-4-live"))
+        line = "So, what were we chatting about before I went full scammer mode, yaar?"
+        session, loop_task = await run_script(h, [audio(text=line), done(), heard(line)], 0.05)
+        assert h._input_held
+        assert h._resolve_held_input() is False
+        assert h._input_transcript_buffer == ""
+        h._conv_logger.stream_user_message.assert_not_called()
+        await stop(loop_task)
+    asyncio.run(go())
+
+
+def test_real_speech_after_him_still_shows_up():
+    async def go():
+        h = Harness(FakeConfig("gemini-4-live"))
+        session, loop_task = await run_script(h, [audio(text="So what are we doing today?"), done(), heard("So what "), heard("time is it")], 0.05)
+        assert h._resolve_held_input() is True
+        streamed = [c.args[0] for c in h._conv_logger.stream_user_message.call_args_list]
+        assert streamed[-1] == "So what time is it", streamed
+        await stop(loop_task)
     asyncio.run(go())
 
 

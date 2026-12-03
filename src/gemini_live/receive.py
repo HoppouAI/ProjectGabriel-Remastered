@@ -8,6 +8,7 @@ import time
 from google.genai import types
 from websockets.exceptions import ConnectionClosed
 
+from src.gemini_live.echo_filter import could_be_echo, is_echo
 from src.gemini_live.leak_filter import strip_tool_call_leaks
 from src.model_caps import interaction_status
 
@@ -27,6 +28,47 @@ def _broadcast_console(log_type: str, content: str, extra: dict = None):
 
 
 class ReceiveLoopMixin:
+    def _model_audio_recent(self, window=4.0):
+        return self._speaking or (time.time() - self._last_audio_time) < window
+
+    def _remember_model_line(self, text):
+        if text:
+            self._recent_model_lines.append(text)
+
+    def _echo_candidates(self):
+        lines = list(self._recent_model_lines)
+        if self._transcript_buffer.strip():
+            lines.append(self._transcript_buffer)
+        return lines
+
+    def _show_input_transcript(self, chunk):
+        # a held start gets sent in one go so the webui still builds the full line
+        if self._input_held:
+            chunk = self._input_transcript_buffer
+            self._input_held = False
+        self._input_shown = True
+        self._last_interaction_time = time.time()
+        self._idle_engagement_sent = False
+        if self._emotion_system:
+            self._emotion_system.mark_activity()
+        if self._wanderer and self._wanderer.active:
+            self._wanderer.on_speech_activity()
+        _broadcast_console("transcription", chunk, {"streaming": True})
+        self._conv_logger.stream_user_message(self._input_transcript_buffer)
+
+    def _resolve_held_input(self) -> bool:
+        """Settle a held transcript at the end of the utterance, False when it was an echo and got dropped."""
+        if not self._input_held:
+            return True
+        text = self._input_transcript_buffer
+        if is_echo(text, self._echo_candidates(), self._model_audio_recent(6.0)):
+            logger.info(f"Dropped echoed transcript, the server sent his own words back as mic input: {text.strip()[:80]}")
+            self._input_held = False
+            self._input_transcript_buffer = ""
+            return False
+        self._show_input_transcript(text)
+        return True
+
     def _mark_model_active(self):
         self._interaction_busy = True
         self._last_model_activity = time.time()
@@ -50,6 +92,7 @@ class ReceiveLoopMixin:
             logger.warning("stripped tool-call leak from transcript before logging")
         if ai_text:
             self._conv_logger.add_assistant_message(ai_text)
+            self._remember_model_line(ai_text)
         self._transcript_buffer = ""
         if ai_text:
             try:
@@ -165,20 +208,24 @@ class ReceiveLoopMixin:
                     ):
                         input_trans = response.server_content.input_transcription
                         if hasattr(input_trans, "text") and input_trans.text:
-                            # User is speaking - mark activity to cancel idle animation
-                            self._last_interaction_time = time.time()
-                            self._idle_engagement_sent = False
-                            if self._emotion_system:
-                                self._emotion_system.mark_activity()
-                            # Pause wanderer when someone speaks
-                            if self._wanderer and self._wanderer.active:
-                                self._wanderer.on_speech_activity()
+                            if not self._input_transcript_buffer:
+                                self._input_held = False
+                                self._input_shown = False
                             # Input transcription arrives as chunks - accumulate like output
+                            held_before = self._input_transcript_buffer if self._input_held else ""
                             self._input_transcript_buffer += input_trans.text
-                            # Broadcast chunk to WebUI (it appends via +=)
-                            _broadcast_console("transcription", input_trans.text, {"streaming": True})
-                            # Update logger with full accumulated text (replaces in-place)
-                            self._conv_logger.stream_user_message(self._input_transcript_buffer)
+                            # gemini 4 sometimes hands back his own old lines as mic input, hold those until we know
+                            if not self._input_shown and could_be_echo(
+                                self._input_transcript_buffer, self._echo_candidates(), self._model_audio_recent()
+                            ):
+                                self._input_held = True
+                            else:
+                                if held_before and is_echo(held_before, self._echo_candidates(), self._model_audio_recent(6.0)):
+                                    # real speech right after the echo, keep only the real part
+                                    logger.info(f"Dropped echoed transcript, the server sent his own words back as mic input: {held_before.strip()[:80]}")
+                                    self._input_held = False
+                                    self._input_transcript_buffer = input_trans.text.lstrip()
+                                self._show_input_transcript(input_trans.text)
 
                     # Handle output transcription (AI speech) - real-time
                     if (
@@ -219,6 +266,7 @@ class ReceiveLoopMixin:
                             logger.warning("stripped tool-call leak from transcript before logging (interrupted turn)")
                         if ai_text:
                             self._conv_logger.add_assistant_message(ai_text)
+                            self._remember_model_line(ai_text)
                         self._transcript_buffer = ""
                         if ai_text:
                             try:
@@ -314,6 +362,7 @@ class ReceiveLoopMixin:
             return
         self._mark_model_active()
         # model has the users input by now, close out their message
+        self._resolve_held_input()
         self._conv_logger.finalize_user_message()
         if self._pending_finalize_task:
             self._pending_finalize_task.cancel()

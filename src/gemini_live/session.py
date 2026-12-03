@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import time
+from collections import deque
 from datetime import datetime, timedelta
 from pathlib import Path
 from google import genai
@@ -60,6 +61,9 @@ class GeminiLiveSession(ReceiveLoopMixin, AudioLoopsMixin, VisionLoopMixin, Conf
         self._chatbox_task = None
         self._transcript_buffer = ""
         self._input_transcript_buffer = ""  # Buffer for user speech
+        self._recent_model_lines = deque(maxlen=8)
+        self._input_held = False
+        self._input_shown = False
         self._session_handle = None
         self._session_handle_created = None
         self._handle_fail_count = 0
@@ -478,6 +482,7 @@ class GeminiLiveSession(ReceiveLoopMixin, AudioLoopsMixin, VisionLoopMixin, Conf
         """Wait for late transcription events, then finalize the user entry."""
         try:
             await asyncio.sleep(0.5)
+            self._resolve_held_input()
             final_text = self._input_transcript_buffer.strip()
             self._conv_logger.finalize_user_message()
             self._input_transcript_buffer = ""
