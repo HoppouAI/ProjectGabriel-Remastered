@@ -238,6 +238,7 @@ class AudioManager:
         self._external_music_active = False
         self._external_music_started_at: float | None = None
         self._hiss_filter = None
+        self._stream = None
         self._setup_devices()
 
     def _get_hiss_filter(self):
@@ -356,6 +357,8 @@ class AudioManager:
     def is_music_playing(self) -> bool:
         """Check if music is currently playing (pygame or an external source)."""
         if self._external_music_active:
+            return True
+        if self._stream is not None and self._stream.alive:
             return True
         if not self._pygame_ready:
             return False
@@ -548,8 +551,66 @@ class AudioManager:
                 files.append(str(rel_path))
         return sorted(files)
 
+    def start_music_stream(self, name: str, volume: int = 50) -> bool:
+        """Start playing a song that arrives in pieces, feed it with feed_music_stream."""
+        from src.music_stream import MusicStream
+        try:
+            self._setup_pygame()
+            self.stop_music()
+            freq, _fmt, channels = pygame.mixer.get_init()
+            self._current_volume = min(max(0, volume), 300)
+            self._stream = MusicStream(freq, channels, self._current_volume,
+                                       on_stall=self._stream_stalled, on_end=self._stream_ended)
+        except Exception as e:
+            logger.error(f"Music stream failed to start: {e}")
+            self._stream = None
+            return False
+        self._music_start_time = time.time()
+        self._music_paused_at = None
+        self._current_song_name = name
+        self._current_song_duration = 0.0
+        self._lyrics = []
+        logger.info(f"Streaming music: {name}")
+        return True
+
+    def feed_music_stream(self, samples, rate: int) -> bool:
+        stream = self._stream
+        if stream is None or not stream.alive:
+            return False
+        stream.feed(samples, rate)
+        self._current_song_duration = stream.buffered_seconds
+        return True
+
+    def finish_music_stream(self):
+        stream = self._stream
+        if stream is not None and stream.alive:
+            stream.finish()
+            self._current_song_duration = stream.buffered_seconds
+
+    def music_stream_active(self) -> bool:
+        return self._stream is not None and self._stream.alive
+
+    def set_music_lyrics(self, filename: str) -> int:
+        """Load synced lyrics for whatever is playing now, returns how many lines loaded."""
+        self._lyrics = self._load_srt(filename)
+        return len(self._lyrics)
+
+    def _stream_stalled(self, seconds: float):
+        # the song waited on a chunk, push the clock so lyrics stay in sync
+        if self._music_start_time is not None:
+            self._music_start_time += seconds
+
+    def _stream_ended(self):
+        logger.info(f"Music stream finished: {self._current_song_name}")
+
+    def _stop_stream(self):
+        stream, self._stream = self._stream, None
+        if stream is not None:
+            stream.stop()
+
     def play_music(self, filename: str, volume: int = 50) -> bool:
         self._setup_pygame()
+        self._stop_stream()
         filepath = os.path.join(self.config.music_dir, filename)
         if not os.path.exists(filepath):
             return False
@@ -695,6 +756,7 @@ class AudioManager:
         }
 
     def stop_music(self):
+        self._stop_stream()
         if not self._pygame_ready:
             return
         pygame.mixer.music.stop()
@@ -711,8 +773,10 @@ class AudioManager:
         """Pause currently playing music. Returns False if nothing is playing."""
         if not self.is_music_playing():
             return False
-        
-        if self._using_boosted_sound:
+
+        if self.music_stream_active():
+            self._stream.pause()
+        elif self._using_boosted_sound:
             if self._boosted_sound_channel:
                 self._boosted_sound_channel.pause()
         else:
@@ -729,8 +793,10 @@ class AudioManager:
         """Resume paused music. Returns False if nothing is paused."""
         if self._music_paused_at is None:
             return False
-        
-        if self._using_boosted_sound:
+
+        if self.music_stream_active():
+            self._stream.resume()
+        elif self._using_boosted_sound:
             if self._boosted_sound_channel:
                 self._boosted_sound_channel.unpause()
         else:
@@ -752,7 +818,11 @@ class AudioManager:
         
         self._current_volume = min(max(0, volume), 300)
         vol_float = self._current_volume / 100.0
-        
+
+        if self.music_stream_active():
+            self._stream.set_volume(self._current_volume)
+            return True
+
         # Note: For boosted mode (>100%), volume can only be changed at start
         # For normal mode, we can adjust in real-time
         if not self._using_boosted_sound:
